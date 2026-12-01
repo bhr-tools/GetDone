@@ -92,17 +92,6 @@ export function formatDue(due, today = todayISO()) {
   };
 }
 
-/** The shortcut days offered by date pickers. */
-export function quickDates(today = todayISO()) {
-  const day = parseISO(today).getDay();
-  return {
-    today,
-    tomorrow: addDays(today, 1),
-    weekend: day === 6 ? today : nextWeekday(today, 6),
-    nextWeek: nextWeekday(today, 1),
-  };
-}
-
 const RECURRENCE_LABELS = {
   daily: 'Every day',
   weekdays: 'Every weekday',

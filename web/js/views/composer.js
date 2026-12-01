@@ -6,7 +6,7 @@ import { h, icon, autoGrow } from '../dom.js';
 import { formatDue, recurrenceLabel } from '../dates.js';
 import { parseQuickAdd } from '../quickadd.js';
 import { openPopover, closePopover, menuList, confirmDialog } from '/kit/js/overlay.js';
-import { datePicker } from '../ui/datepicker.js';
+import { datePicker, DATE_POPOVER } from '../ui/datepicker.js';
 
 const MAX_TITLE = 500;
 
@@ -81,7 +81,7 @@ export function createComposer({ defaults = {}, submit, cancel, submitLabel = 'A
   };
 
   dateChip.addEventListener('click', () => openPopover(dateChip,
-    datePicker(value('dueDate'), (due) => choose('dueDate', due)), { title: 'Due date' }));
+    datePicker(value('dueDate'), (due) => choose('dueDate', due)), DATE_POPOVER));
   priorityChip.addEventListener('click', () => openPopover(priorityChip, menuList([1, 2, 3].map((p) => ({
     label: PRIORITY_LABELS[p], icon: 'flag', className: `p${p}`, selected: value('priority', 3) === p, run: () => choose('priority', p),
   }))), { title: 'Priority' }));

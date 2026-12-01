@@ -8,8 +8,10 @@ import { createUndo } from '/kit/js/undo.js';
 import { openHelp as showHelp } from '/kit/js/help.js';
 import { createLock, authApi } from '/kit/js/lock.js';
 import { tabBar } from '/kit/js/tabbar.js';
+import { selectionBar } from '/kit/js/selbar.js';
+import { displayKey } from '/kit/js/keymap.js';
 import { edgeSwipe } from '/kit/js/swipe.js';
-import { datePicker } from './ui/datepicker.js';
+import { datePicker, DATE_POPOVER } from './ui/datepicker.js';
 import { openPicker } from './ui/picker.js';
 import { createComposer, PRIORITY_LABELS } from './views/composer.js';
 import { renderTasks, renderWeekStrip } from './views/tasks.js';
@@ -281,39 +283,27 @@ class App {
     this.renderTabs();
   }
 
-  /** The bar of group actions, shown while tasks are selected or in select mode. */
+  /** The bar of group actions (kit), shown while tasks are selected or in select mode. */
   renderSelectionBar() {
     const s = this.state;
-    const bar = $('selection-bar');
-    const count = s.selection.size;
-    const visible = count > 0 || s.selecting;
-    bar.hidden = !visible;
-    document.body.classList.toggle('selecting', visible);
-    if (!visible) return;
-    if (!bar.firstChild) this.buildSelectionBar(bar);
-    bar.querySelector('.selection-count').textContent =
-      count ? `${count} selected` : (isMobile() ? 'Tap tasks to select' : 'Click tasks to select');
-    for (const b of bar.querySelectorAll('.selection-action')) b.disabled = !count;
-  }
-
-  buildSelectionBar(bar) {
-    const action = (label, iconName, hint, run) => h('button', {
-      type: 'button', class: 'selection-action', title: hint ? `${label} (${hint})` : label,
-      attrs: { 'aria-label': label }, onclick: (e) => run(e.currentTarget),
-    }, icon(iconName), h('span', { class: 'selection-label' }, label));
-    const ids = () => this.targetIds();
-    bar.append(
-      h('span', { class: 'selection-count' }),
-      h('div', { class: 'selection-actions' },
-        action('Date', 'calendar', 't', (b) => this.pickDateForTasks(ids(), b)),
-        action('Location', 'pin', 'w', (b) => this.pickLocationForTasks(ids())),
-        action('Priority', 'flag', '1-3', (b) => this.pickPriorityForTasks(ids(), b)),
-        action('Project', 'hash', 'm', () => this.pickProjectForTasks(ids())),
-        action('Complete', 'check', 'd', () => this.completeTasks(ids()))),
-      h('button', {
-        type: 'button', class: 'icon-button selection-close', title: 'Clear selection (Esc)',
-        attrs: { 'aria-label': 'Clear selection' }, onclick: () => this.clearSelection(),
-      }, icon('close')));
+    if (!this.selectionBar) {
+      if (!s.selection.size && !s.selecting) return;
+      const ids = () => this.targetIds();
+      this.selectionBar = selectionBar({
+        actions: [
+          { label: 'Date', icon: 'calendar', hint: 't', run: (b) => this.pickDateForTasks(ids(), b) },
+          { label: 'Location', icon: 'pin', hint: 'w', run: () => this.pickLocationForTasks(ids()) },
+          { label: 'Priority', icon: 'flag', hint: displayKey('1–3'), run: (b) => this.pickPriorityForTasks(ids(), b) },
+          { label: 'Project', icon: 'hash', hint: 'm', run: () => this.pickProjectForTasks(ids()) },
+          { label: 'Complete', icon: 'check', hint: 'd', run: () => this.completeTasks(ids()) },
+        ],
+        onClear: () => this.clearSelection(),
+      });
+      this.selectionBar.el.id = 'selection-bar';
+    }
+    this.selectionBar.update(s.selection.size, {
+      selecting: s.selecting, prompt: isMobile() ? 'Tap tasks to select' : 'Click tasks to select',
+    });
   }
 
   renderSidebarCursor() {
@@ -683,7 +673,7 @@ class App {
         if (due === null) return n === 1 ? 'Date removed' : `Date removed from ${n} tasks`;
         return n === 1 ? `Due ${this.dueText(due)}` : `${n} tasks due ${this.dueText(due)}`;
       });
-    }), { title: many ? `Due date · ${ids.length} tasks` : 'Due date' });
+    }), { ...DATE_POPOVER, title: many ? `Due date · ${ids.length} tasks` : DATE_POPOVER.title });
   }
 
   /** w: location of the selected tasks, or of the task under the cursor. */

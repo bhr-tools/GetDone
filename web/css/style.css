@@ -50,6 +50,7 @@ select.input { cursor: pointer; }
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable; /* a long list never moves the header */
 }
 .main-header, .week-strip, .tasks {
   width: 100%;
@@ -121,7 +122,7 @@ select.input { cursor: pointer; }
 }
 .sidebar-section .icon-button { width: 28px; height: 28px; }
 
-.project-tree { flex: 1; overflow-y: auto; padding: 0 8px 16px; }
+.project-tree { flex: 1; overflow-y: auto; scrollbar-gutter: stable; padding: 0 8px 16px; }
 .project-row { padding-right: 2px; }
 .project-icon { width: 16px; color: var(--rp-muted); }
 .project-more { width: 26px; height: 26px; opacity: 0; }
@@ -411,33 +412,14 @@ select.input { cursor: pointer; }
 .popover-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px 4px; }
 .popover-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Date picker */
-.datepicker { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 272px; }
-.datepicker > .input { margin: 2px 0 0; }
-.datepicker-hint { min-height: 1em; padding: 0 4px; color: var(--rp-muted); font-size: 0.74rem; }
+/* Date picker: the kit's calendar and time field (datepicker.js) */
+.datepicker { display: flex; flex-direction: column; gap: 8px; width: 252px; max-width: 100%; }
+.popover.sheet .datepicker { width: 100%; }
+.datepicker-hint { margin-top: -4px; padding: 0 4px; color: var(--text-dim); font-size: var(--fs-xs); }
 .datepicker-hint:empty { display: none; }
-.datepicker > .menu + .calendar, .datepicker-time + .menu { padding-top: 6px; border-top: 1px solid var(--border); }
-.datepicker-time { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-.datepicker-time > .input { flex: 1; min-width: 0; }
-.calendar-header { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px 6px; }
-.calendar-title { font-size: 0.84rem; font-weight: 600; }
-.calendar-nav { display: flex; }
-.calendar-nav .icon-button { width: 28px; height: 28px; }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.calendar-weekday { color: var(--rp-muted); font-size: 0.68rem; font-weight: 600; text-align: center; }
-.calendar-day {
-  width: 32px;
-  height: 32px;
-  margin: 0 auto;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  font-size: 0.78rem;
-  transition: background-color 0.12s;
-}
-.calendar-day:hover { background: var(--rp-overlay); }
-.calendar-day.outside { color: var(--rp-muted); opacity: 0.5; }
-.calendar-day.today { border-color: var(--accent); }
-.calendar-day.selected { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.datepicker-time { display: flex; align-items: center; gap: 6px; }
+/* The time list opens upwards: below the foot, the popover would scroll. */
+.datepicker .time-list { top: auto; right: 0; bottom: calc(100% + 4px); left: auto; }
 
 /* ==========================================================================
    Modals
@@ -682,42 +664,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 .fab { display: none; }
 
-/* Group actions on the selected tasks. */
-.selection-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 44px;
-  z-index: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100vw - 32px);
-  padding: 6px 6px 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--rp-surface);
-  box-shadow: var(--shadow);
-  font-size: 0.84rem;
-  transform: translateX(-50%);
-  animation: selection-in 0.18s ease-out;
-}
-.selection-bar[hidden] { display: none; }
-@keyframes selection-in { from { opacity: 0; transform: translate(-50%, 8px); } }
-.selection-count { margin-right: 6px; color: var(--rp-iris); font-weight: 700; white-space: nowrap; }
-.selection-actions { display: flex; gap: 2px; }
-.selection-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--rp-text);
-  white-space: nowrap;
-}
-.selection-action:hover:not(:disabled), .selection-action.is-open { background: var(--rp-overlay); }
-.selection-action:disabled { opacity: 0.4; cursor: default; }
-.selection-close { margin-left: 2px; }
+/* Group actions on the selected tasks: the kit's bar (selbar.js). */
 body.selecting .toast { bottom: 100px; }
 /* In select mode the circle is a checkbox. */
 body.selecting .task-row.selected > .task-check { border-color: var(--rp-iris); background: var(--rp-iris); color: var(--on-accent); }
@@ -795,28 +742,11 @@ body.selecting .task-row.selected > .task-check { border-color: var(--rp-iris); 
   .fab:active { transform: scale(0.94); }
   body.has-modal .fab { display: none; }
   body.selecting .fab { display: none; }
-  .selection-bar {
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
-    max-width: none;
-    padding: 6px 6px 6px 14px;
-    border-radius: 16px;
-    transform: none;
-  }
-  @keyframes selection-in { from { opacity: 0; transform: translateY(12px); } }
-  .selection-count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .selection-label { display: none; }
-  .selection-action { width: 40px; height: 40px; justify-content: center; padding: 0; }
+  /* A toast leaves the + free (the kit's spans the width). */
+  body:not(.has-modal):not(.selecting) .toast { right: 88px; }
   .selection-action .icon svg { width: 18px; height: 18px; }
-  body.has-modal .selection-bar { display: none; }
-  body.selecting .toast { bottom: calc(var(--tabbar-h) + 76px + env(safe-area-inset-bottom)); }
   /* The sync state floats above the tab bar, only when it has something to say. */
   .statusbar:has(.status-sync:not([hidden])) { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 960; min-height: 0; padding: 4px 12px; border-radius: var(--r-full); background: var(--surface); box-shadow: var(--shadow); transform: translateX(-50%); }
-
-  /* Sheets (menus, pickers). */
-  .sheet .datepicker { width: 100%; }
-  .sheet .calendar-day { width: 40px; height: 40px; font-size: 0.9rem; }
 
   /* Dialogs are full-screen pages (kit); these keep their own header. */
   .modal.picker, .modal.quick-add, .modal.detail-modal {

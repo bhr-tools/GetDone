@@ -28,7 +28,7 @@ Press `?` in the app to show the cheatsheet.
 | `q` | Quick add to the inbox |
 | `d` | Complete (with an Undo button) |
 | `u` | Undo the last completion |
-| `1` `2` `3` (or `&` `é` `"` on AZERTY) | Set priority P1 / P2 / P3 |
+| `&` `é` `"` (the keys of 1 2 3, no Shift) | Set priority P1 / P2 / P3 |
 | `Space` | Select / unselect (then act on the whole selection) |
 | `t` | Set the due date |
 | `w` | Set the location |

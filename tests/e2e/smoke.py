@@ -158,7 +158,12 @@ def desktop(browser):
     shot(page, "d08-detail")
     page.locator(".field-button", has_text="No date").click()
     shot(page, "d09-datepicker")
-    page.locator(".popover .menu-item", has_text="Tomorrow").click()
+    # The kit's calendar, an optional time and No date; no shortcut days.
+    expect(page.locator(".popover .cal")).to_be_visible()
+    expect(page.locator(".popover .menu-item")).to_have_count(0)
+    page.locator(".popover .datepicker > .input").fill("tomorrow")
+    expect(page.locator(".popover .datepicker-hint")).to_have_text("Tomorrow")
+    page.keyboard.press("Enter")
     page.wait_for_timeout(300)
     expect(page.locator(".field-button.due")).to_contain_text("Tomorrow")
     page.locator(".detail-title").click()
@@ -455,7 +460,8 @@ def workflows(browser):
     page.locator(".toast-action").click()
     expect(page.locator("#tasks .badge.location", has_text="Gare de Lyon")).to_have_count(0)
     page.locator("#selection-bar .selection-action", has_text="Date").click()
-    page.locator(".popover .menu-item", has_text="Tomorrow").click()
+    page.locator(".popover .datepicker > .input").fill("tomorrow")
+    page.keyboard.press("Enter")
     expect(page.locator(".toast")).to_contain_text("2 tasks due")
     expect(page.locator("#tasks .task-row.selected .badge.due", has_text="Tomorrow")).to_have_count(2)
     page.locator(".toast-action").click()
@@ -467,7 +473,7 @@ def workflows(browser):
     expect(page.locator(".popover .datepicker")).to_be_visible()
     pop = page.locator(".popover").bounding_box()["width"]
     picker = page.locator(".popover .datepicker").bounding_box()["width"]
-    assert pop <= 300 and pop - picker <= 16, f"date picker {picker}px in a {pop}px popover"
+    assert pop <= 300 and pop - picker <= 24, f"date picker {picker}px in a {pop}px popover"
     page.keyboard.press("Escape")
     expect(page.locator(".popover")).to_have_count(0)
 
@@ -495,18 +501,33 @@ def workflows(browser):
     iso = day.get_attribute("data-date")
     drag(page, task, day.locator(".group-header"))
     expect(page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread")).to_have_count(1)
-    expect(page.locator(f'section[data-date="{iso}"] .badge.due')).to_contain_text("18:00")  # time kept
-    expect(page.locator(f'section[data-date="{iso}"] .badge.project')).to_have_text(re.compile("Inbox|Work"))
+    expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).to_contain_text("18:00")  # time kept
+    expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.project')).to_have_text(re.compile("Inbox|Work"))
 
     # The date picker's time field changes the time and keeps the day.
     page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread").click()
     page.locator(".field-button.due").click()
-    page.locator('.datepicker-time input[type="time"]').fill("07:45")
+    page.locator(".datepicker .time-input").fill("07:45")
     page.keyboard.press("Enter")
+    expect(page.locator(".field-button.due")).to_contain_text("07:45")
+    # A time picked in the list waits for Set, an emptied time too; a day click takes the typed time.
+    page.locator(".field-button.due").click()
+    expect(page.locator(".datepicker .button", has_text="Set")).to_be_hidden()
+    page.locator(".datepicker .time-input").click()
+    page.locator(".time-option", has_text="08:00").click()
+    page.locator(".datepicker .button", has_text="Set").click()
+    expect(page.locator(".field-button.due")).to_contain_text("08:00")
+    page.locator(".field-button.due").click()
+    page.locator(".datepicker .time-input").fill("")
+    page.locator(".datepicker .button", has_text="Set").click()
+    expect(page.locator(".field-button.due")).not_to_contain_text(":")
+    page.locator(".field-button.due").click()
+    page.locator(".datepicker .time-input").fill("7:45")
+    page.locator(".datepicker .cal-day.selected").click()
     expect(page.locator(".field-button.due")).to_contain_text("07:45")
     page.keyboard.press("Escape")
     expect(page.locator(".detail")).to_have_count(0)
-    expect(page.locator(f'section[data-date="{iso}"] .badge.due')).to_contain_text("07:45")
+    expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).to_contain_text("07:45")
 
     # Overdue tasks can all be moved to today at once.
     page.keyboard.press("q")

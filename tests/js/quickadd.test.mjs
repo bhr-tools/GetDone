@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuickAdd } from '../../web/js/quickadd.js';
-import { formatDue, quickDates, recurrenceLabel, withDate, addDays } from '../../web/js/dates.js';
+import { formatDue, recurrenceLabel, withDate, addDays } from '../../web/js/dates.js';
 
 const today = '2026-10-07'; // Wednesday
 const parse = (text, ignored) => parseQuickAdd(text, { today, ignored });
@@ -63,11 +63,6 @@ test('formatDue', () => {
   assert.equal(formatDue('2026-10-10', today).text, 'Saturday');
   assert.equal(formatDue('2026-10-20', today).text, '20 Oct');
   assert.equal(formatDue('2027-01-02', today).text, '2 Jan 2027');
-});
-
-test('quickDates', () => {
-  assert.deepEqual(quickDates(today), { today, tomorrow: '2026-10-08', weekend: '2026-10-10', nextWeek: '2026-10-12' });
-  assert.equal(quickDates('2026-10-10').weekend, '2026-10-10'); // on Saturday, this weekend is today
 });
 
 test('date helpers keep the time and cross month ends', () => {

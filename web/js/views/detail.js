@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { formatDue, recurrenceLabel, splitDue, WEEKDAYS } from '../dates.js';
 import { parseQuickAdd } from '../quickadd.js';
 import { openModal, openPopover, closePopover, menuList, confirmDialog, toast } from '/kit/js/overlay.js';
-import { datePicker } from '../ui/datepicker.js';
+import { datePicker, DATE_POPOVER } from '../ui/datepicker.js';
 import { taskRow } from './tasks.js';
 import { PRIORITY_LABELS, createComposer } from './composer.js';
 import { attachmentsBlock, pickFiles, uploadFiles } from './attachments.js';
@@ -288,7 +288,7 @@ export class TaskDetail {
     const due = t.due_date ? formatDue(t.due_date, app.state.today) : null;
     fields.push(
       this.dueField = fieldButton('Due date', 'calendar', due ? due.text : 'No date', (b) => openPopover(b,
-        datePicker(t.due_date, (value) => { closePopover(); this.update({ due_date: value }); }), { title: 'Due date' }),
+        datePicker(t.due_date, (value) => { closePopover(); this.update({ due_date: value }); }), DATE_POPOVER),
       due ? `due ${due.status}` : ''),
       fieldButton('Repeat', 'repeat', t.recurrence ? recurrenceLabel(t.recurrence) : 'Does not repeat', (b) => this.pickRepeat(b)),
       fieldButton('Priority', 'flag', PRIORITY_LABELS[t.priority], (b) => openPopover(b, menuList([1, 2, 3].map((p) => ({

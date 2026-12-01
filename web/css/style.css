@@ -418,8 +418,6 @@ select.input { cursor: pointer; }
 .datepicker-hint { margin-top: -4px; padding: 0 4px; color: var(--text-dim); font-size: var(--fs-xs); }
 .datepicker-hint:empty { display: none; }
 .datepicker-time { display: flex; align-items: center; gap: 6px; }
-/* The time list opens upwards: below the foot, the popover would scroll. */
-.datepicker .time-list { top: auto; right: 0; bottom: calc(100% + 4px); left: auto; }
 
 /* ==========================================================================
    Modals
@@ -633,7 +631,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .task-group.drop-after { box-shadow: 0 3px 0 var(--accent) !important; }
 
 /* ==========================================================================
-   Status bar, FAB, toast
+   Status bar, toast
    ========================================================================== */
 
 .statusbar {
@@ -661,8 +659,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .status-sync.error, .status-sync.auth { color: var(--rp-love); }
 .status-position { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .status-help { color: inherit; font-size: inherit; }
-
-.fab { display: none; }
 
 /* Group actions on the selected tasks: the kit's bar (selbar.js). */
 body.selecting .toast { bottom: 100px; }
@@ -723,27 +719,6 @@ body.selecting .task-row.selected > .task-check { border-color: var(--rp-iris); 
   .statusbar { display: none; }
   .statusbar:has(.status-sync:not([hidden])) { display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); height: auto; min-height: 28px; }
   .status-mode, .status-position, .status-hints { display: none; }
-  .fab {
-    position: fixed;
-    right: 20px;
-    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: var(--shadow);
-  }
-  .fab .icon svg { width: 24px; height: 24px; stroke-width: 2.5; }
-  .fab:active { transform: scale(0.94); }
-  body.has-modal .fab { display: none; }
-  body.selecting .fab { display: none; }
-  /* A toast leaves the + free (the kit's spans the width). */
-  body:not(.has-modal):not(.selecting) .toast { right: 88px; }
   .selection-action .icon svg { width: 18px; height: 18px; }
   /* The sync state floats above the tab bar, only when it has something to say. */
   .statusbar:has(.status-sync:not([hidden])) { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 960; min-height: 0; padding: 4px 12px; border-radius: var(--r-full); background: var(--surface); box-shadow: var(--shadow); transform: translateX(-50%); }

@@ -48,13 +48,12 @@ export function datePicker(value, onPick) {
     optional: true,
     label: 'Time',
     onChange: (m) => { time = m === null ? '' : clockText(m); refresh(); },
+    onInput: () => refresh(),
   });
   const refresh = () => {
     const text = clock.input.value.trim();
     set.hidden = text === initial || (!text && !initial);
   };
-  // ↑ / ↓ in the list write the field without an input event.
-  for (const type of ['input', 'keyup']) clock.input.addEventListener(type, refresh);
   clock.input.addEventListener('keydown', (e) => {
     // The kit field has read the time on this Enter already.
     if (e.key === 'Enter' && time !== initial) apply();

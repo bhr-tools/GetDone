@@ -182,3 +182,42 @@ func TestSyncTooManyOps(t *testing.T) {
 	}
 	c.do("POST", "/api/sync", map[string]any{"ops": ops}, 400, nil)
 }
+
+// The undo of a project deletion (D25) recreates it with the same ids
+// through ordinary changes, then restores its tasks: the server accepts it.
+func TestSyncRecreateDeletedProject(t *testing.T) {
+	c, _ := newClient(t, true)
+	pid, sid, tid := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	ans := c.sync(
+		op(uuid.NewString(), "project.create", map[string]any{"id": pid, "name": "Work"}),
+		op(uuid.NewString(), "section.create", map[string]any{"id": sid, "project_id": pid, "name": "Todo"}),
+		op(uuid.NewString(), "task.create", map[string]any{"id": tid, "project_id": pid, "section_id": sid, "title": "Report"}),
+	)
+	saved := findByID(ans.Snapshot.Tasks, tid)
+	if saved == nil {
+		t.Fatal("task not created")
+	}
+	ans = c.sync(op(uuid.NewString(), "project.delete", map[string]any{"id": pid}))
+	if findByID(ans.Snapshot.Projects, pid) != nil || findByID(ans.Snapshot.Tasks, tid) != nil {
+		t.Fatal("project not deleted")
+	}
+	ans = c.sync(
+		op(uuid.NewString(), "project.create", map[string]any{"id": pid, "name": "Work"}),
+		op(uuid.NewString(), "project.sort", map[string]any{"id": pid, "sort_by": "priority"}),
+		op(uuid.NewString(), "project.move", map[string]any{"id": pid, "parent_id": nil}),
+		op(uuid.NewString(), "section.create", map[string]any{"id": sid, "project_id": pid, "name": "Todo"}),
+		op(uuid.NewString(), "task.restore", map[string]any{"tasks": []any{saved}, "updates": []any{}}),
+	)
+	for _, r := range ans.Results {
+		if r.Status != "ok" {
+			t.Fatalf("op %s: %s %s", r.ID, r.Status, r.Error)
+		}
+	}
+	got := findByID(ans.Snapshot.Tasks, tid)
+	if got == nil || got["project_id"] != pid || got["section_id"] != sid {
+		t.Fatalf("restored task = %v", got)
+	}
+	if p := findByID(ans.Snapshot.Projects, pid); p == nil || p["sort_by"] != "priority" {
+		t.Fatalf("restored project = %v", p)
+	}
+}

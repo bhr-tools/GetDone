@@ -27,7 +27,7 @@ Press `?` in the app to show the cheatsheet.
 | `a` | Add a task below the selected one |
 | `q` | Quick add to the inbox |
 | `d` | Complete (with an Undo button) |
-| `u` | Undo the last completion |
+| `u` | Undo the last change (a date, a move, an edit, a completion, a deletion…) |
 | `&` `é` `"` (the keys of 1 2 3, no Shift) | Set priority P1 / P2 / P3 |
 | `Space` | Select / unselect (then act on the whole selection) |
 | `t` | Set the due date |

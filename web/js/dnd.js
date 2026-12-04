@@ -1,10 +1,11 @@
 // Drag and drop for tasks, sections and projects, with the mouse or by
 // long-pressing on touch screens. Draggable elements carry data-drag
 // ("task" | "section" | "project") and data-id; the app decides what a drop
-// position means (see App.dropTarget / App.drop). A target is either an
-// element to highlight (a project in the sidebar, a day) or a line drawn in
-// a gap between rows: one indicator, with a dot, indented to the depth the
-// item will have.
+// position means (see App.dropTarget / App.drop). A target is an element to
+// highlight (a project in the sidebar, a day: its header takes the accent),
+// a line drawn in a gap between rows (one indicator, with a dot, indented to
+// the depth the item will have), or both (a day, and where in it the task
+// lands).
 
 const MOUSE_THRESHOLD = 5; // px before a mouse press becomes a drag
 const LONG_PRESS = 300;    // ms before a touch becomes a drag
@@ -29,8 +30,8 @@ export function initDragAndDrop(app) {
     ghost.classList.add('drag-ghost');
     Object.assign(ghost.style, { width: `${Math.min(rect.width, 420)}px`, left: `${rect.left}px`, top: `${rect.top}px` });
     document.body.append(ghost);
-    // Tasks and projects leave their list while dragged (the line shows where
-    // they will land); sections stay, faded.
+    // The dragged item leaves its list while dragged (the line shows where it
+    // will land); app.dragStart says what to hide.
     const hidden = app.dragStart(el.dataset.drag, el);
     (hidden || el).classList.add(hidden ? 'drag-hidden' : 'dragging');
     document.body.classList.add('is-dragging');
@@ -58,10 +59,12 @@ export function initDragAndDrop(app) {
     // How far the item was pulled right (or left) since the drag started.
     const pull = x - drag.startX;
     const target = under ? app.dropTarget(drag.kind, drag.id, under, x, y, pull, drag.target) : null;
-    const oldEl = drag.target?.line ? null : drag.target?.el;
-    const newEl = target?.line ? null : target?.el;
+    // A container (a day, a project) is tinted; a line may show where in it
+    // the item lands (D28).
+    const oldEl = drag.target?.el;
+    const newEl = target?.el;
     if (oldEl !== newEl || drag.target?.place !== target?.place) {
-      oldEl?.classList.remove('drop-before', 'drop-after', 'drop-into');
+      oldEl?.classList.remove('drop-into');
       newEl?.classList.add(`drop-${target.place}`);
     }
     showLine(target?.line);
@@ -77,7 +80,7 @@ export function initDragAndDrop(app) {
     if (drag) {
       const { kind, id, target, source, hidden, ghost } = drag;
       hidden?.classList.remove('drag-hidden');
-      target?.el?.classList.remove('drop-before', 'drop-after', 'drop-into');
+      target?.el?.classList.remove('drop-into');
       showLine(null);
       source.classList.remove('dragging');
       ghost.remove();

@@ -617,18 +617,32 @@ body > .drag-ghost { /* body > : wins over .project-row { position: relative } *
 .drag-hidden { display: none !important; }
 body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
 
-.drop-before { box-shadow: inset 0 2px 0 var(--accent) !important; }
-.drop-after { box-shadow: inset 0 -2px 0 var(--accent) !important; }
-.drop-into { background: color-mix(in srgb, var(--accent) 14%, transparent) !important; outline: 1px dashed var(--accent); outline-offset: -1px; }
-/* Where a dragged task or project lands: one line in the gap between two
-   rows, starting with a dot, indented to the depth it will have. */
+/* .drop-line (kit): where a dragged task, section or project lands, one line
+   in the gap between two rows, starting with a dot at the column of a task's
+   circle (or a project's icon) at the depth it will have. */
 
-/* The dot sits where the circle of a task (or a project's icon) at this
-   depth would be. */
+/* Dropping onto a container (D28): its header takes the accent, the rest of
+   it (tasks, Add task) stays as it is; the line shows where the item lands.
+   A sidebar row is its own header. */
+.nav-item.drop-into, .project-row.drop-into {
+  background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  color: var(--accent);
+}
+.task-group.drop-into > .group-header {
+  margin: 0 -8px 4px;
+  padding: 0 8px;
+  border-radius: 8px 8px 0 0;
+  border-bottom-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.task-group.drop-into > .group-header .group-title,
+.task-group.drop-into > .group-header .group-count { color: var(--accent); }
+
+/* No hover look while dragging: only the target speaks. */
+body.is-dragging :is(.add-task, .task-row, .nav-item, .project-row, .group-action, .week-day):not(.active):hover { background: none; }
+body.is-dragging .add-task:hover { color: var(--rp-muted); }
 
 .project-row { position: relative; }
-.task-group.drop-before { box-shadow: 0 -3px 0 var(--accent) !important; }
-.task-group.drop-after { box-shadow: 0 3px 0 var(--accent) !important; }
 
 /* ==========================================================================
    Status bar, toast

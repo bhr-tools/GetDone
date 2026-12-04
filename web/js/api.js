@@ -17,6 +17,16 @@ export const engine = new SyncEngine({ dbName: 'getdone', empty: EMPTY, fromSnap
 const local = (fn) => Promise.resolve().then(() => fn(engine.state));
 const change = (type, args) => engine.mutate(type, args);
 
+/**
+ * Calls that go straight to the server (files, CSV) need the changes still
+ * queued here sent first: a queued change applied after them would undo
+ * their work (a project deleted and restored after an import into it).
+ */
+async function sendQueued(what) {
+  if (engine.pending) await engine.sync();
+  if (engine.pending || navigator.onLine === false) throw new ApiError(`${what} needs a connection.`, 0);
+}
+
 let unauthorizedHandler = () => {};
 
 /** Called whenever the server says the session is no longer valid. */
@@ -61,7 +71,8 @@ export const api = {
   projects: {
     list: () => local((s) => projectTree(s)),
     get: (projectId) => local((s) => getProject(s, projectId)),
-    create: (name, parentId) => change('project.create', { id: newId(), name, parent_id: parentId || null }),
+    /** projectId: to recreate a deleted project with its own id (undo). */
+    create: (name, parentId, projectId = newId()) => change('project.create', { id: projectId, name, parent_id: parentId || null }),
     rename: (projectId, name) => change('project.rename', { id: projectId, name }),
     remove: (projectId) => change('project.delete', { id: projectId }),
     /** placement: { before_id } | { after_id } | {} (end) */
@@ -69,6 +80,7 @@ export const api = {
       change('project.move', { id: projectId, parent_id: parentId || null, ...placement }),
     setSort: (projectId, sortBy) => change('project.sort', { id: projectId, sort_by: sortBy }),
     async exportCSV(projectId) {
+      await sendQueued('Exporting');
       const res = await fetch(`/api/projects/${id(projectId)}/export`, { credentials: 'same-origin' });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -80,7 +92,8 @@ export const api = {
       const filename = utf8 ? decodeURIComponent(utf8[1]) : plain ? plain[1] : 'export.csv';
       return { blob: await res.blob(), filename };
     },
-    importCSV: (projectId, file) => {
+    async importCSV(projectId, file) {
+      await sendQueued('Importing');
       const form = new FormData();
       form.append('file', file);
       return request('POST', `/api/projects/${id(projectId)}/import?today=${todayISO()}`, form);
@@ -89,7 +102,7 @@ export const api = {
 
   sections: {
     list: (projectId) => local((s) => listSections(s, projectId)),
-    create: (projectId, name) => change('section.create', { id: newId(), project_id: projectId, name }),
+    create: (projectId, name, sectionId = newId()) => change('section.create', { id: sectionId, project_id: projectId, name }),
     rename: (sectionId, name) => change('section.rename', { id: sectionId, name }),
     remove: (sectionId) => change('section.delete', { id: sectionId }),
     move: (sectionId, projectId, placement = {}) =>
@@ -118,10 +131,7 @@ export const api = {
      * are sent first. The new files reach the local state with the next sync.
      */
     async upload(taskId, files, onProgress) {
-      if (engine.pending) await engine.sync();
-      if (engine.pending || navigator.onLine === false) {
-        throw new ApiError('Attaching files needs a connection.', 0);
-      }
+      await sendQueued('Attaching files');
       await new Promise((resolve, reject) => {
         const form = new FormData();
         for (const f of files) form.append('file', f, f.name);

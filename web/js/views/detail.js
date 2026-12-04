@@ -5,7 +5,7 @@ import { h, icon, autoGrow, isTextInput, isMobile, mapsUrl } from '../dom.js';
 import { api } from '../api.js';
 import { formatDue, recurrenceLabel, splitDue, WEEKDAYS } from '../dates.js';
 import { parseQuickAdd } from '../quickadd.js';
-import { openModal, openPopover, closePopover, menuList, confirmDialog, toast } from '/kit/js/overlay.js';
+import { openModal, openPopover, closePopover, menuList, confirmDialog } from '/kit/js/overlay.js';
 import { datePicker, DATE_POPOVER } from '../ui/datepicker.js';
 import { taskRow } from './tasks.js';
 import { PRIORITY_LABELS, createComposer } from './composer.js';
@@ -217,12 +217,7 @@ export class TaskDetail {
       return;
     }
     if (this.task?.id === a.task_id) this.reload();
-    toast(`Removed ${a.filename}`, {
-      action: {
-        label: 'Undo',
-        run: () => api.attachments.restore(a.id).then(() => this.task?.id === a.task_id && this.reload(), (err) => this.app.reportError(err)),
-      },
-    });
+    this.app.record(`Removed ${a.filename}`, () => api.attachments.restore(a.id));
   }
 
   /** Files dropped on the details, or an image pasted outside a text field, are attached. */
@@ -392,10 +387,18 @@ export class TaskDetail {
   // Saving
   // -------------------------------------------------------------------------
 
+  /** Saves fields of the task, as one undoable change. */
   async update(fields) {
     const id = this.task.id;
+    const before = this.task;
     try {
       const task = await api.tasks.update(id, fields);
+      const keys = Object.keys(fields).filter((k) => (before[k] ?? null) !== (task[k] ?? null));
+      if (keys.length) {
+        const previous = Object.fromEntries(keys.map((k) => [k, before[k] ?? null]));
+        this.app.record(this.app.fieldsLabel(Object.fromEntries(keys.map((k) => [k, task[k]]))),
+          () => api.tasks.update(id, previous));
+      }
       if (this.task?.id === id) {
         this.task = task;
         this.fill();
@@ -410,14 +413,12 @@ export class TaskDetail {
   async moveTo(projectId, sectionId) {
     const t = this.task;
     if (t.project_id === projectId && (t.section_id || null) === sectionId && !t.parent_id) return;
-    try {
-      this.task = await api.tasks.move(t.id, { project_id: projectId, section_id: sectionId });
-      this.history = [];
-      this.fill();
-      this.app.refresh();
-    } catch (err) {
-      this.app.reportError(err);
-    }
+    const where = projectId !== t.project_id
+      ? (projectId === 'inbox' ? 'Inbox' : this.app.findProject(projectId)?.name || 'project')
+      : (await this.app.sectionsOf(projectId)).find((s) => s.id === sectionId)?.name || 'no section';
+    await this.app.moveTasks([t.id], { project_id: projectId, section_id: sectionId }, () => `Task moved to ${where}`);
+    this.history = [];
+    await this.reload();
   }
 
   renderChips() {
@@ -520,6 +521,7 @@ export class TaskDetail {
       submit: async (fields) => {
         const created = await this.app.run(() => api.tasks.create(this.app.taskRequest(fields, this.subtaskTarget())));
         if (!created) return false;
+        this.app.recordAdded(created);
         await this.reload();
         this.app.refresh();
         return true;

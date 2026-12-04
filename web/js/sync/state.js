@@ -158,7 +158,7 @@ const SORTS = {
   date: (a, b) => dueLast(a, b) || cmp(a.due_date, b.due_date) || a.priority - b.priority || byPosition(a, b),
   title: (a, b) => cmp(asciiLower(a.title), asciiLower(b.title)) || byPosition(a, b),
 };
-const UPCOMING_SORT = (a, b) => cmp(a.due_date, b.due_date) || a.priority - b.priority || byPosition(a, b);
+export const UPCOMING_SORT = (a, b) => cmp(a.due_date, b.due_date) || a.priority - b.priority || byPosition(a, b);
 
 /** The user's day: today when valid, otherwise this device's today. */
 export function normalizeToday(today) {

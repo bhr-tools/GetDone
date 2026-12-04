@@ -20,7 +20,14 @@ import { TaskDetail } from './views/detail.js';
 import { initDragAndDrop } from './dnd.js';
 import { listGaps, nearestGap, pickDepth, resolveDrop } from '/kit/js/dropgaps.js';
 import { initKeys, keyTable } from './keys.js';
+import { UPCOMING_SORT } from './sync/state.js';
+import {
+  taskPlace, taskMoveBack, sectionPlace, sectionMoveBack, projectPlace, projectMoveBack,
+  sameSpot, projectContents, sectionContents,
+} from './places.js';
 
+/** Toast of a move: "Task moved to Work", "3 tasks moved to Work". */
+const movedTo = (name) => (n) => `${n === 1 ? 'Task' : `${n} tasks`} moved to ${name}`;
 const SORT_LABELS = { manual: 'Manual order', date: 'Due date', priority: 'Priority', title: 'Alphabetical' };
 const $ = (id) => document.getElementById(id);
 
@@ -73,7 +80,7 @@ class App {
     this.order = [];          // tasks in display order
     this.lists = new Map();   // list key -> element, for the inline composer
     this.cursorIndex = 0;
-    this.undos = createUndo({ toast });  // u: completions
+    this.undos = createUndo({ toast });  // u: every change (D25), see record()
     this.lockScreen = createLock({
       appName: 'Get Done',
       beforeLock: () => this.confirmLock(),
@@ -563,6 +570,45 @@ class App {
     return this.undos.run();
   }
 
+  /**
+   * Offers to undo a change (D25): a toast with Undo (unless quiet) and u.
+   * undo() makes the change back; the views are reloaded after it. Pushed
+   * right after the local change, before the server answers.
+   */
+  record(label, undo, { quiet = false, undone } = {}) {
+    return this.undos.push({
+      label,
+      undone,
+      undo: async () => {
+        await undo();
+        await this.reloadAll();
+      },
+    }, { quiet });
+  }
+
+  /** Reloads the projects, the view and the open task details. */
+  async reloadAll() {
+    await this.loadProjects();
+    await this.refresh();
+    if (this.detail.isOpen) await this.detail.reload();
+  }
+
+  /** The toast of a change to some fields of one task. */
+  fieldsLabel(fields) {
+    const keys = Object.keys(fields);
+    if (keys.length !== 1) return 'Task changed';
+    const v = fields[keys[0]];
+    switch (keys[0]) {
+      case 'due_date': return v ? `Due ${this.dueText(v)}` : 'Date removed';
+      case 'recurrence': return v ? 'Repeat changed' : 'Repeat removed';
+      case 'priority': return PRIORITY_LABELS[v];
+      case 'location': return v ? 'Location set' : 'Location removed';
+      case 'title': return 'Title changed';
+      case 'description': return 'Description changed';
+      default: return 'Task changed';
+    }
+  }
+
   /** Undoes completions: deleted trees come back, recurring tasks get their date back. */
   async restoreCompleted(items) {
     const trees = items.filter((c) => c.deleted).map((c) => c.task);
@@ -573,19 +619,18 @@ class App {
     return true;
   }
 
-  async setPriority(ids, priority) {
-    if (!ids.length) return;
-    for (const id of ids) {
-      if (await this.run(() => api.tasks.update(id, { priority })) === undefined) break;
-    }
-    await this.refresh();
+  setPriority(ids, priority) {
+    return this.editTasks(ids, 'priority', () => priority,
+      (n) => (n === 1 ? PRIORITY_LABELS[priority] : `${n} tasks: ${PRIORITY_LABELS[priority]}`));
   }
 
   /**
-   * Moves tasks one after the other. target is a move request (see
-   * api.tasks.move); with several tasks, each lands after the previous one.
+   * Moves tasks one after the other, as one undoable change. target is a
+   * move request (see api.tasks.move); with several tasks, each lands after
+   * the previous one. label(n) is the toast (default "Task moved").
    */
-  async moveTasks(ids, target) {
+  async moveTasks(ids, target, label = null) {
+    const before = ids.map((id) => taskPlace(engine.state, id)).filter(Boolean);
     let placement = { before_id: target.before_id, after_id: target.after_id };
     for (const id of ids) {
       const moved = await this.run(() => api.tasks.move(id, { ...target, ...placement }));
@@ -594,6 +639,13 @@ class App {
     }
     this.state.selection.clear();
     this.state.selecting = false;
+    const moved = before.filter((p) => !sameSpot(p, taskPlace(engine.state, p.id)));
+    if (moved.length) {
+      const n = moved.length;
+      this.record(label?.(n) ?? (n === 1 ? 'Task moved' : `${n} tasks moved`), async () => {
+        for (const p of moved) await api.tasks.move(p.id, taskMoveBack(engine.state, p));
+      });
+    }
     await this.refresh();
   }
 
@@ -602,53 +654,47 @@ class App {
    * by as many days, so subtasks updated afterwards end up where asked.
    */
   byDepth(ids) {
+    const tasks = engine.state.tasks;
     const depth = (id) => {
       let n = 0;
-      for (let t = this.findTask(id); t?.parent_id; t = this.findTask(t.parent_id)) n++;
+      for (let t = tasks[id]; t?.parent_id; t = tasks[t.parent_id]) n++;
       return n;
     };
     return [...ids].sort((a, b) => depth(a) - depth(b));
   }
 
-  async rescheduleTasks(ids, date) {
-    ids = this.byDepth(ids);
-    for (const id of ids) {
-      const task = this.findTask(id);
-      if (await this.run(() => api.tasks.update(id, { due_date: withDate(task?.due_date, date) })) === undefined) break;
-    }
+  /** Moves tasks to a day, keeping their times (a drop on a day, s in Upcoming). */
+  rescheduleTasks(ids, date) {
     this.state.selection.clear();
     this.state.selecting = false;
-    await this.refresh();
+    return this.editTasks(ids, 'due_date', (t) => withDate(t.due_date, date),
+      (n) => (n === 1 ? `Due ${this.dueText(date)}` : `${n} tasks due ${this.dueText(date)}`));
   }
 
   /**
-   * Sets one field on several tasks, each to valueFor(task), then offers to
-   * undo: every task gets its own previous value back. The selection stays,
-   * to set another field on the same tasks.
+   * Sets one field on several tasks, each to valueFor(task), as one
+   * undoable change: every task gets its own previous value back. The
+   * selection stays, to set another field on the same tasks.
    */
   async editTasks(ids, field, valueFor, message) {
-    const previous = [];
+    const tasks = engine.state.tasks;
+    // Values before any change: a parent's new date shifts its subtasks.
+    const previous = new Map(ids.filter((id) => tasks[id]).map((id) => [id, tasks[id][field] ?? null]));
+    const changed = [];
     for (const id of this.byDepth(ids)) {
-      const task = this.findTask(id);
+      const task = engine.state.tasks[id];
       if (!task) continue;
       const value = valueFor(task);
       if (value === (task[field] ?? null)) continue;
       if (await this.run(() => api.tasks.update(id, { [field]: value })) === undefined) break;
-      previous.push({ id, value: task[field] ?? null });
+      changed.push(id);
+    }
+    if (changed.length) {
+      this.record(message(ids.length), async () => {
+        for (const id of changed) await api.tasks.update(id, { [field]: previous.get(id) });
+      });
     }
     await this.refresh();
-    if (!previous.length) return;
-    toast(message(ids.length), {
-      action: {
-        label: 'Undo',
-        run: async () => {
-          for (const p of previous) {
-            if (await this.run(() => api.tasks.update(p.id, { [field]: p.value })) === undefined) break;
-          }
-          await this.refresh();
-        },
-      },
-    });
   }
 
   /** The value of a field when all the tasks share it, else null. */
@@ -723,7 +769,7 @@ class App {
     this.moveTasks([task.id], {
       project_id: task.project_id, section_id: task.section_id, parent_id: task.parent_id,
       ...(delta > 0 ? { after_id: neighbor.id } : { before_id: neighbor.id }),
-    });
+    }, () => (delta > 0 ? 'Task moved down' : 'Task moved up'));
   }
 
   /** Shift+L: makes the task a subtask of the task above it. */
@@ -736,7 +782,7 @@ class App {
     }
     const siblings = this.siblingsOf(task);
     const above = siblings[siblings.findIndex((t) => t.id === task.id) - 1];
-    if (above) this.moveTasks([task.id], { parent_id: above.id });
+    if (above) this.moveTasks([task.id], { parent_id: above.id }, () => `Subtask of "${above.title}"`);
   }
 
   /** Shift+H: moves a subtask up one level, right after its parent. */
@@ -747,7 +793,7 @@ class App {
     if (!parent) return;
     this.moveTasks([task.id], {
       project_id: parent.project_id, section_id: parent.section_id, parent_id: parent.parent_id, after_id: parent.id,
-    });
+    }, () => 'Task un-nested');
   }
 
   pickProjectForTasks(ids) {
@@ -758,10 +804,7 @@ class App {
         .filter((p) => p.name.toLowerCase().includes(q.toLowerCase()))
         .map((p) => ({
           label: p.name, icon: p.id === 'inbox' ? 'inbox' : 'hash', badge: 'Project',
-          run: async () => {
-            await this.moveTasks(ids, { project_id: p.id, section_id: null });
-            toast(`${ids.length === 1 ? 'Task' : `${ids.length} tasks`} moved to ${p.name}`);
-          },
+          run: () => this.moveTasks(ids, { project_id: p.id, section_id: null }, movedTo(p.name)),
         })),
     });
   }
@@ -781,8 +824,8 @@ class App {
         return { label, icon: 'calendar', badge: 'Day', run: () => this.rescheduleTasks(ids, iso) };
       });
     } else {
-      choices = [{ label: 'No section', icon: 'folder', badge: 'Section', run: () => this.moveTasks(ids, { project_id: s.projectId, section_id: null }) },
-        ...s.sections.map((sec) => ({ label: sec.name, icon: 'folder', badge: 'Section', run: () => this.moveTasks(ids, { project_id: s.projectId, section_id: sec.id }) }))];
+      choices = [{ label: 'No section', icon: 'folder', badge: 'Section', run: () => this.moveTasks(ids, { project_id: s.projectId, section_id: null }, movedTo('no section')) },
+        ...s.sections.map((sec) => ({ label: sec.name, icon: 'folder', badge: 'Section', run: () => this.moveTasks(ids, { project_id: s.projectId, section_id: sec.id }, movedTo(sec.name)) }))];
     }
     openPicker({
       placeholder: s.view === 'upcoming' ? 'Reschedule to…' : 'Move to section…',
@@ -807,6 +850,11 @@ class App {
     return request;
   }
 
+  /** A task just added can be taken back with u (D25). */
+  recordAdded(task, { quiet = true, label = 'Task added' } = {}) {
+    this.record(label, () => api.tasks.remove(task.id), { quiet, undone: `Removed "${task.title}"` });
+  }
+
   /** Opens the inline composer at the end of a list (or after a task). */
   openInlineComposer(key, target) {
     if (isMobile()) {
@@ -820,6 +868,7 @@ class App {
       submit: async (fields) => {
         const created = await this.run(() => api.tasks.create(this.taskRequest(fields, composer.target)));
         if (!created) return false;
+        this.recordAdded(created, { quiet: true });
         if (composer.target.afterId) composer.target.afterId = created.id;
         await this.refresh();
         return true;
@@ -895,8 +944,10 @@ class App {
         if (!created) return false;
         modal.close();
         const where = created.project_id === 'inbox' ? 'Inbox' : created.project_name;
+        // Said when the task lands out of sight; u takes it back either way.
+        const elsewhere = !onAdded && (created.project_id !== s.projectId || s.view === 'upcoming');
+        this.recordAdded(created, { quiet: !elsewhere, label: `Task added to ${where}` });
         if (onAdded) onAdded(created);
-        else if (created.project_id !== s.projectId || s.view === 'upcoming') toast(`Task added to ${where}`, { type: 'success' });
         await this.refresh();
         return true;
       },
@@ -938,8 +989,12 @@ class App {
     if (kind === 'section') {
       const block = under.closest('[data-drop="section"]');
       if (block && block.dataset.sectionId !== id) {
+        // The kit line, in the middle of the gap above or below the section.
         const r = block.getBoundingClientRect();
-        return { el: block, place: y < r.top + Math.min(r.height / 2, 40) ? 'before' : 'after', sectionId: block.dataset.sectionId };
+        const place = y < r.top + Math.min(r.height / 2, 40) ? 'before' : 'after';
+        const gap = parseFloat(getComputedStyle(block.parentElement).rowGap) || 0;
+        const top = place === 'before' ? r.top - gap / 2 : r.bottom + gap / 2;
+        return { place, sectionId: block.dataset.sectionId, line: { left: r.left, top, width: r.width } };
       }
       const project = under.closest('.project-row[data-drop="project"]');
       if (project && project.dataset.id !== s.projectId) return { el: project, place: 'into', projectId: project.dataset.id };
@@ -953,8 +1008,8 @@ class App {
     if (project) return { el: project, place: 'into', projectId: project.dataset.id };
 
     if (s.view === 'upcoming') {
-      const day = under.closest('#tasks [data-drop="list"][data-date]');
-      return day ? { el: day, place: 'into', date: day.dataset.date } : null;
+      const day = under.closest('.main') && this.nearestDay(y);
+      return day ? { el: day, place: 'into', date: day.dataset.date, line: this.dayLine(id, day) } : null;
     }
     return under.closest('.main') ? this.taskGap(id, y, pull, previous) : null;
   }
@@ -963,10 +1018,11 @@ class App {
    * Called when a drag starts. Remembers the depth of the dragged task or
    * project and where its circle (or icon) sits, so the line's dot lines up
    * with that column at every depth. Returns the element to hide while
-   * dragging: the item and its subtasks or subprojects leave the list, which
-   * closes up, as in Todoist.
+   * dragging: the item and its subtasks, subprojects or tasks (a section)
+   * leave the list, which closes up, as in Todoist.
    */
   dragStart(kind, el) {
+    if (kind === 'section') return el.closest('.task-group'); // the section and its tasks (D6)
     if (kind !== 'task' && kind !== 'project') return null;
     const task = kind === 'task';
     const root = task ? el.closest('.task-list') : $('project-tree');
@@ -1016,6 +1072,41 @@ class App {
     };
   }
 
+  /** The day under y in Upcoming, or the closest one: no dead space between days. */
+  nearestDay(y) {
+    let best = null;
+    let bestDistance = Infinity;
+    for (const day of $('tasks').querySelectorAll('[data-drop="list"][data-date]')) {
+      const r = day.getBoundingClientRect();
+      const distance = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      if (distance < bestDistance) [best, bestDistance] = [day, distance];
+    }
+    return best;
+  }
+
+  /**
+   * Where a task dropped on a day lands among the tasks of that day: they
+   * are ordered by time, priority and position (UPCOMING_SORT), so the line
+   * follows that order, not the pointer.
+   */
+  dayLine(id, day) {
+    const list = day.querySelector('.task-list');
+    const task = engine.state.tasks[id];
+    if (!list || !task || !this.dragInfo) return null;
+    const moved = { ...task, due_date: withDate(task.due_date, day.dataset.date) };
+    const rows = [...list.querySelectorAll('.task-row[data-drop="task"]')]
+      .filter((r) => r.dataset.id !== id && engine.state.tasks[r.dataset.id])
+      .map((r) => {
+        const b = r.getBoundingClientRect();
+        return { id: r.dataset.id, depth: 0, top: b.top, bottom: b.bottom };
+      });
+    const before = rows.filter((r) => UPCOMING_SORT(engine.state.tasks[r.id], moved) < 0).length;
+    const box = list.getBoundingClientRect();
+    const gap = listGaps(rows, box.top + box.height / 2)[before];
+    const left = box.left + this.dragInfo.mark;
+    return { left, top: gap.y, width: box.right - left };
+  }
+
   /** The gap line for a project in the sidebar tree. */
   projectGap(id, y, pull, previous) {
     const tree = $('project-tree');
@@ -1034,23 +1125,11 @@ class App {
   }
 
   async drop(kind, id, target) {
-    if (kind === 'project') {
-      await this.run(() => api.projects.move(id, target.parentId, placementOf(target)));
-      await this.loadProjects();
-      this.render();
-      return;
-    }
+    if (kind === 'project') return this.moveProject(id, target.parentId, placementOf(target));
 
     if (kind === 'section') {
-      if (target.projectId) {
-        const project = this.findProject(target.projectId);
-        await this.run(() => api.sections.move(id, target.projectId));
-        toast(`Section moved to ${project?.name || 'project'}`);
-      } else {
-        await this.run(() => api.sections.move(id, '', { [`${target.place}_id`]: target.sectionId }));
-      }
-      await this.refresh();
-      return;
+      if (target.projectId) return this.moveSection(id, target.projectId, {});
+      return this.moveSection(id, '', { [`${target.place}_id`]: target.sectionId });
     }
 
     const s = this.state;
@@ -1061,11 +1140,8 @@ class App {
         project_id: target.projectId, section_id: target.sectionId, parent_id: target.parentId, ...placementOf(target),
       });
     }
-    await this.moveTasks(ids, { project_id: target.projectId, section_id: target.sectionId || null });
-    if (target.projectId !== s.projectId && !(target.projectId === 'inbox' && s.view === 'inbox')) {
-      const name = target.projectId === 'inbox' ? 'Inbox' : this.findProject(target.projectId)?.name;
-      toast(`${ids.length === 1 ? 'Task' : `${ids.length} tasks`} moved to ${name}`);
-    }
+    const name = target.projectId === 'inbox' ? 'Inbox' : this.findProject(target.projectId)?.name;
+    return this.moveTasks(ids, { project_id: target.projectId, section_id: target.sectionId || null }, movedTo(name));
   }
 
   // -------------------------------------------------------------------------
@@ -1086,6 +1162,7 @@ class App {
       const created = await this.run(() => api.projects.create(name.value.trim(), parent.value || null));
       if (!created) return;
       modal.close();
+      this.record(`Project "${created.name}" created`, () => api.projects.remove(created.id), { quiet: true });
       await this.loadProjects();
       await this.switchView('project', created.id);
     };
@@ -1113,18 +1190,44 @@ class App {
     const name = await promptDialog('Rename project', { value: project.name, placeholder: 'Project name' });
     if (!name || name === project.name) return;
     if (await this.run(() => api.projects.rename(project.id, name))) {
+      this.record('Project renamed', () => api.projects.rename(project.id, project.name));
       await this.loadProjects();
       this.render();
     }
   }
 
+  /** Deletes a project with its subprojects and tasks; undoable, so not confirmed (D1). */
   async deleteProject(project) {
-    const ok = await confirmDialog('Delete project', `Delete "${project.name}", its subprojects and all their tasks? This cannot be undone.`, { okText: 'Delete' });
-    if (!ok || await this.run(() => api.projects.remove(project.id)) === undefined) return;
+    const saved = projectContents(engine.state, project.id);
+    if (await this.run(() => api.projects.remove(project.id)) === undefined) return;
+    this.record(`Deleted "${project.name}"`, () => this.restoreProject(saved), { undone: `Restored "${project.name}"` });
     await this.loadProjects();
     const s = this.state;
     if (s.view === 'project' && !this.findProject(s.projectId)) await this.switchView('inbox', null, { force: true });
     else await this.refresh();
+  }
+
+  /** Recreates a deleted project (ids kept), its subprojects, sections and tasks. */
+  async restoreProject({ place, projects, sections, tasks }) {
+    for (const p of projects) {
+      await api.projects.create(p.name, p.parent_id, p.id);
+      if (p.sort_by && p.sort_by !== 'manual') await api.projects.setSort(p.id, p.sort_by);
+    }
+    await api.projects.move(place.id, ...projectMoveBack(engine.state, place));
+    for (const sec of sections) await api.sections.create(sec.project_id, sec.name, sec.id);
+    if (tasks.length) await api.tasks.restore(tasks, []);
+  }
+
+  /** Moves a project (drag, J / K / L / H in the sidebar), undoably. */
+  async moveProject(id, parentId, placement) {
+    const before = projectPlace(engine.state, id);
+    if (await this.run(() => api.projects.move(id, parentId, placement)) === undefined) return false;
+    if (!sameSpot(before, projectPlace(engine.state, id))) {
+      this.record('Project moved', () => api.projects.move(id, ...projectMoveBack(engine.state, before)));
+    }
+    await this.loadProjects();
+    this.render();
+    return true;
   }
 
   async moveSidebarProject(direction) {
@@ -1141,9 +1244,7 @@ class App {
       const parent = this.findProject(project.parent_id);
       move = [parent.parent_id, { after_id: parent.id }];
     }
-    if (!move || await this.run(() => api.projects.move(project.id, ...move)) === undefined) return;
-    await this.loadProjects();
-    this.render();
+    if (!move || !await this.moveProject(project.id, ...move)) return;
     this.state.sidebarIndex = sidebarRows().findIndex((r) => r.dataset.id === project.id);
     this.renderSidebarCursor();
   }
@@ -1163,18 +1264,43 @@ class App {
   async addSection() {
     const name = await promptDialog('New section', { placeholder: 'e.g. In progress, Ideas', okText: 'Add' });
     if (!name) return;
-    if (await this.run(() => api.sections.create(this.state.projectId, name))) await this.refresh();
+    const created = await this.run(() => api.sections.create(this.state.projectId, name));
+    if (!created) return;
+    this.record(`Section "${created.name}" added`, () => api.sections.remove(created.id), { quiet: true });
+    await this.refresh();
   }
 
   async renameSection(section) {
     const name = await promptDialog('Rename section', { value: section.name, placeholder: 'Section name' });
     if (!name || name === section.name) return;
-    if (await this.run(() => api.sections.rename(section.id, name))) await this.refresh();
+    if (!await this.run(() => api.sections.rename(section.id, name))) return;
+    this.record('Section renamed', () => api.sections.rename(section.id, section.name));
+    await this.refresh();
   }
 
+  /** Deletes a section with its tasks; undoable, so not confirmed (D1). */
   async deleteSection(section) {
-    const ok = await confirmDialog('Delete section', `Delete "${section.name}" and all its tasks? This cannot be undone.`, { okText: 'Delete' });
-    if (ok && await this.run(() => api.sections.remove(section.id)) !== undefined) await this.refresh();
+    const saved = sectionContents(engine.state, section.id);
+    if (await this.run(() => api.sections.remove(section.id)) === undefined) return;
+    this.record(`Deleted "${section.name}"`, async () => {
+      const { place, section: sec, tasks } = saved;
+      await api.sections.create(sec.project_id, sec.name, sec.id);
+      await api.sections.move(sec.id, ...sectionMoveBack(engine.state, place));
+      if (tasks.length) await api.tasks.restore(tasks, []);
+    }, { undone: `Restored "${section.name}"` });
+    await this.refresh();
+  }
+
+  /** Moves a section among its project's sections or to another project, undoably. */
+  async moveSection(id, projectId, placement) {
+    const before = sectionPlace(engine.state, id);
+    if (await this.run(() => api.sections.move(id, projectId, placement)) === undefined) return;
+    if (!sameSpot(before, sectionPlace(engine.state, id))) {
+      const to = projectId && projectId !== before.project_id ? this.findProject(projectId)?.name : null;
+      this.record(to ? `Section moved to ${to}` : 'Section moved',
+        () => api.sections.move(id, ...sectionMoveBack(engine.state, before)));
+    }
+    await this.refresh();
   }
 
   pickSectionDestination(section) {
@@ -1184,11 +1310,7 @@ class App {
         .filter((p) => p.id !== this.state.projectId && p.name.toLowerCase().includes(q.toLowerCase()))
         .map((p) => ({
           label: p.name, icon: 'hash', badge: 'Project',
-          run: async () => {
-            if (await this.run(() => api.sections.move(section.id, p.id)) === undefined) return;
-            toast(`Section moved to ${p.name}`);
-            await this.refresh();
-          },
+          run: () => this.moveSection(section.id, p.id, {}),
         })),
       emptyText: 'No other project',
     });
@@ -1381,11 +1503,12 @@ class App {
       if (p) this.deleteProject(p);
     });
     $('more-button').addEventListener('click', () => {
+      const key = (k) => (isMobile() ? undefined : k); // no key hints on phones (D20)
       const items = [
         this.state.selecting
-          ? { label: 'Stop selecting', icon: 'close', hint: 'Esc', run: () => this.clearSelection() }
+          ? { label: 'Stop selecting', icon: 'close', hint: key('Esc'), run: () => this.clearSelection() }
           : { label: 'Select tasks', icon: 'select', run: () => this.startSelecting() },
-        { label: 'Undo completion', icon: 'undo', hint: 'u', run: () => this.undo() },
+        { label: 'Undo', icon: 'undo', hint: key('u'), run: () => this.undo() },
       ];
       if (this.state.view !== 'upcoming') {
         items.push('separator',

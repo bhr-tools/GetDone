@@ -328,14 +328,19 @@ def pull(page, source, dx, y, shot_name=None):
     page.wait_for_timeout(500)
 
 
-def drag(page, source, target, dx=60, dy=None):
-    """Drags source onto target (dy: offset from target's top; default middle)."""
+def hold(page, source, target, dx=60, dy=None):
+    """Drags source over target and keeps the button down (dy: offset from target's top; default middle)."""
     s = source.bounding_box()
     t = target.bounding_box()
     page.mouse.move(s["x"] + 60, s["y"] + s["height"] / 2)
     page.mouse.down()
     page.mouse.move(s["x"] + 70, s["y"] + s["height"] / 2 + 12, steps=4)
     page.mouse.move(t["x"] + dx, t["y"] + (t["height"] / 2 if dy is None else dy), steps=10)
+
+
+def drag(page, source, target, dx=60, dy=None):
+    """Drags source onto target."""
+    hold(page, source, target, dx, dy)
     page.mouse.up()
     page.wait_for_timeout(500)
 
@@ -499,6 +504,33 @@ def workflows(browser):
     task = page.locator("#tasks .task-row", has_text="Buy bread")
     day = page.locator("section.task-group").nth(3)
     iso = day.get_attribute("data-date")
+    home = task.locator("xpath=ancestor::section[@data-date]").get_attribute("data-date")
+    # While over a day (D28): its header takes the accent, a line shows where
+    # the task lands, nothing else of the day is tinted (no outline, Add task left alone).
+    day.evaluate("d => d.scrollIntoView({ block: 'center' })")  # away from the auto-scroll edges
+    s = task.bounding_box()
+    page.mouse.move(s["x"] + 60, s["y"] + s["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(s["x"] + 70, s["y"] + s["height"] / 2 + 12, steps=4)
+    add = day.locator(".add-task").bounding_box()  # measured once the task left its day
+    page.mouse.move(add["x"] + 60, add["y"] + add["height"] / 2, steps=10)
+    expect(day).to_have_class(re.compile(r"\bdrop-into\b"))
+    expect(page.locator(".drop-line")).to_be_visible()
+    look = day.evaluate("""d => [getComputedStyle(d).outlineStyle, getComputedStyle(d).backgroundColor,
+        getComputedStyle(d.querySelector('.add-task')).backgroundColor,
+        getComputedStyle(d.querySelector('.group-header')).backgroundColor]""")
+    assert look[0] == "none" and look[1] == look[2] == "rgba(0, 0, 0, 0)" and look[3] != "rgba(0, 0, 0, 0)", look
+    line = page.locator(".drop-line").bounding_box()
+    header = day.locator(".group-header").bounding_box()
+    assert header["y"] < line["y"] < day.locator(".add-task").bounding_box()["y"], (header, line)
+    shot(page, "w02b-drag-onto-day")
+    page.mouse.up()
+    page.wait_for_timeout(500)
+    expect(page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread")).to_have_count(1)
+    # Every change can be undone (D25): u puts the task back on its day.
+    expect(page.locator(".toast")).to_contain_text("Due ")
+    page.keyboard.press("u")
+    expect(page.locator(f'section[data-date="{home}"] .task-row', has_text="Buy bread")).to_have_count(1)
     drag(page, task, day.locator(".group-header"))
     expect(page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread")).to_have_count(1)
     expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).to_contain_text("18:00")  # time kept
@@ -528,6 +560,9 @@ def workflows(browser):
     page.keyboard.press("Escape")
     expect(page.locator(".detail")).to_have_count(0)
     expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).to_contain_text("07:45")
+    # A date changed in the details is undone with u like any other change.
+    page.keyboard.press("u")
+    expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).not_to_contain_text(":")
 
     # Overdue tasks can all be moved to today at once.
     page.keyboard.press("q")
@@ -554,6 +589,25 @@ def workflows(browser):
     pull(page, page.locator(".project-row", has_text="Clients"), 30, w["y"] + w["height"] + 1, shot_name="w04a-project-line")
     expect(page.locator(".project-children .project-row", has_text="Clients")).to_have_count(1)
     shot(page, "w04-dark-nested-projects")
+    # Undo the nesting, then redo it by hand.
+    page.keyboard.press("u")
+    expect(page.locator(".project-children .project-row", has_text="Clients")).to_have_count(0)
+    w = work.bounding_box()
+    pull(page, page.locator(".project-row", has_text="Clients"), 30, w["y"] + w["height"] + 1)
+    expect(page.locator(".project-children .project-row", has_text="Clients")).to_have_count(1)
+
+    # Deleting a project asks nothing and can be undone (D1, D25): it comes
+    # back with its subproject, sections and tasks.
+    work.hover()
+    work.locator(".project-more").click()
+    page.locator(".popover .menu-item", has_text="Delete project").click()
+    expect(page.locator(".project-row", has_text="Work")).to_have_count(0)
+    expect(page.locator(".toast")).to_contain_text('Deleted "Work"')
+    page.locator(".toast-action", has_text="Undo").click()
+    expect(page.locator(".project-children .project-row", has_text="Clients")).to_have_count(1)
+    work.click()
+    expect(page.locator(".group-title", has_text="Ideas")).to_be_visible()
+    expect(page.locator("#tasks .task-row", has_text="Prepare the quarterly review")).to_have_count(1)
 
     # CSV: export Work, import it into Clients.
     page.locator(".project-row", has_text="Work").click()

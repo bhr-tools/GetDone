@@ -37,7 +37,7 @@ function taskTable(app) {
     ...nav(app),
     { keys: ['a'], label: 'Add a task below', group: 'Tasks', run: () => app.addBelowCursor() },
     { keys: ['d'], label: 'Complete', group: 'Tasks', run: () => app.completeTasks(app.targetIds()) },
-    { keys: ['u'], label: 'Undo completion', group: 'Tasks', run: () => app.undo() },
+    { keys: ['u'], label: 'Undo the last change', group: 'Tasks', run: () => app.undo() },
     { digit: true, helpKeys: ['1', '2', '3'], label: 'Priority', group: 'Tasks', run: (n) => n >= 1 && n <= 3 && app.setPriority(app.targetIds(), n) },
     { keys: [' '], label: 'Select / unselect (or Ctrl+click, Shift+click)', group: 'Tasks', run: () => app.toggleSelection() },
     { keys: ['t'], label: 'Due date', group: 'Tasks', run: () => app.pickDateForTasks(app.targetIds()) },

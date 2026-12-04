@@ -621,23 +621,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
    in the gap between two rows, starting with a dot at the column of a task's
    circle (or a project's icon) at the depth it will have. */
 
-/* Dropping onto a container (D28): its header takes the accent, the rest of
-   it (tasks, Add task) stays as it is; the line shows where the item lands.
-   A sidebar row is its own header. */
+/* Dropping onto a sidebar row (D28): the row takes the accent. A day of
+   Upcoming is not tinted: as between sections, only the line shows where
+   the task lands. */
 .nav-item.drop-into, .project-row.drop-into {
   background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
   color: var(--accent);
 }
-.task-group.drop-into > .group-header {
-  margin: 0 -8px 4px;
-  padding: 0 8px;
-  border-radius: 8px 8px 0 0;
-  border-bottom-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.task-group.drop-into > .group-header .group-title,
-.task-group.drop-into > .group-header .group-count { color: var(--accent); }
-
 /* No hover look while dragging: only the target speaks. */
 body.is-dragging :is(.add-task, .task-row, .nav-item, .project-row, .group-action, .week-day):not(.active):hover { background: none; }
 body.is-dragging .add-task:hover { color: var(--rp-muted); }

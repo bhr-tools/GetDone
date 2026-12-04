@@ -1008,8 +1008,11 @@ class App {
     if (project) return { el: project, place: 'into', projectId: project.dataset.id };
 
     if (s.view === 'upcoming') {
+      // As between sections: only the line, no tinted day. A recurring task
+      // is not dragged to another day: that would shift its whole series.
+      if (this.dragIds(id).some((t) => engine.state.tasks[t]?.recurrence)) return null;
       const day = under.closest('.main') && this.nearestDay(y);
-      return day ? { el: day, place: 'into', date: day.dataset.date, line: this.dayLine(id, day) } : null;
+      return day ? { place: 'into', date: day.dataset.date, line: this.dayLine(id, day) } : null;
     }
     return under.closest('.main') ? this.taskGap(id, y, pull, previous) : null;
   }
@@ -1035,6 +1038,11 @@ class App {
     if (!task) return el.closest('.project-node');
     const tree = el.parentElement;
     return tree.classList.contains('task-tree') && tree.firstElementChild === el ? tree : el;
+  }
+
+  /** The tasks a drag moves: the selection when the dragged task is in it. */
+  dragIds(id) {
+    return this.state.selection.has(id) ? this.targetIds() : [id];
   }
 
   /** Called when a drag ends, dropped or cancelled. */
@@ -1133,7 +1141,7 @@ class App {
     }
 
     const s = this.state;
-    const ids = s.selection.has(id) ? this.targetIds() : [id];
+    const ids = this.dragIds(id);
     if (target.date) return this.rescheduleTasks(ids, target.date);
     if (target.place === 'gap') {
       return this.moveTasks(ids, {

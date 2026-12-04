@@ -505,8 +505,8 @@ def workflows(browser):
     day = page.locator("section.task-group").nth(3)
     iso = day.get_attribute("data-date")
     home = task.locator("xpath=ancestor::section[@data-date]").get_attribute("data-date")
-    # While over a day (D28): its header takes the accent, a line shows where
-    # the task lands, nothing else of the day is tinted (no outline, Add task left alone).
+    # While over a day: as between sections, only a line shows where the task
+    # lands; nothing of the day is tinted (no outline, no header, Add task left alone).
     day.evaluate("d => d.scrollIntoView({ block: 'center' })")  # away from the auto-scroll edges
     s = task.bounding_box()
     page.mouse.move(s["x"] + 60, s["y"] + s["height"] / 2)
@@ -514,12 +514,12 @@ def workflows(browser):
     page.mouse.move(s["x"] + 70, s["y"] + s["height"] / 2 + 12, steps=4)
     add = day.locator(".add-task").bounding_box()  # measured once the task left its day
     page.mouse.move(add["x"] + 60, add["y"] + add["height"] / 2, steps=10)
-    expect(day).to_have_class(re.compile(r"\bdrop-into\b"))
     expect(page.locator(".drop-line")).to_be_visible()
+    expect(day).not_to_have_class(re.compile(r"\bdrop-into\b"))
     look = day.evaluate("""d => [getComputedStyle(d).outlineStyle, getComputedStyle(d).backgroundColor,
         getComputedStyle(d.querySelector('.add-task')).backgroundColor,
         getComputedStyle(d.querySelector('.group-header')).backgroundColor]""")
-    assert look[0] == "none" and look[1] == look[2] == "rgba(0, 0, 0, 0)" and look[3] != "rgba(0, 0, 0, 0)", look
+    assert look[0] == "none" and look[1] == look[2] == look[3] == "rgba(0, 0, 0, 0)", look
     line = page.locator(".drop-line").bounding_box()
     header = day.locator(".group-header").bounding_box()
     assert header["y"] < line["y"] < day.locator(".add-task").bounding_box()["y"], (header, line)
@@ -535,6 +535,21 @@ def workflows(browser):
     expect(page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread")).to_have_count(1)
     expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.due')).to_contain_text("18:00")  # time kept
     expect(page.locator(f'section[data-date="{iso}"] .task-row:has-text("Buy bread") .badge.project')).to_have_text(re.compile("Inbox|Work"))
+
+    # A recurring task is not dragged to another day: it would shift its whole series.
+    today_day = page.locator("section.task-group[data-date]").first
+    today_day.locator(".add-task").click()
+    add_inline(page, "Stretch every day")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)  # the view redraws after the composer closes
+    stretch = page.locator("#tasks .task-row", has_text="Stretch")
+    expect(stretch).to_be_visible()
+    start = stretch.locator("xpath=ancestor::section[@data-date]").get_attribute("data-date")
+    hold(page, stretch, day.locator(".group-header"))
+    expect(page.locator(".drop-line")).to_be_hidden()
+    page.mouse.up()
+    page.wait_for_timeout(500)
+    expect(page.locator(f'section[data-date="{start}"] .task-row', has_text="Stretch")).to_have_count(1)
 
     # The date picker's time field changes the time and keeps the day.
     page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread").click()

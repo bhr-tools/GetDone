@@ -1,7 +1,5 @@
-github.com/bhr-tools/kit v0.1.27 h1:lGBRgNSSCsF2J9lp2B6hrMcEvzxmBDsrj+TKptr4kwI=
-github.com/bhr-tools/kit v0.1.27/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
-github.com/bhr-tools/kit v0.1.28 h1:abvrbBFI8X36clCecqQss92ZxA56YVfgd2y2KCprFvw=
-github.com/bhr-tools/kit v0.1.28/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
+github.com/bhr-tools/kit v0.1.31 h1:p6kD9C07ni/j+/vC5pdZcCt7QkDPBiehsh35yLY/sYk=
+github.com/bhr-tools/kit v0.1.31/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
 github.com/dustin/go-humanize v1.0.1 h1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=
 github.com/dustin/go-humanize v1.0.1/go.mod h1:Mu1zIs6XwVuF/gI1OepvI0qD18qycQx+mFykh5fBlto=
 github.com/google/pprof v0.0.0-20260802141513-ef3492d7dac3 h1:LMLX+LgTNWpfvCBdFebv6EsYotImrt/Ppc5cXIriCSo=

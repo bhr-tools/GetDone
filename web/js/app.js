@@ -18,6 +18,7 @@ import { renderTasks, renderWeekStrip } from './views/tasks.js';
 import { renderSidebar, sidebarRows } from './views/sidebar.js';
 import { TaskDetail } from './views/detail.js';
 import { initDragAndDrop } from './dnd.js';
+import { deferWhileDragging } from '/kit/js/drag.js';
 import { listGaps, nearestGap, pickDepth, resolveDrop } from '/kit/js/dropgaps.js';
 import { initKeys, keyTable } from './keys.js';
 import { UPCOMING_SORT } from './sync/state.js';
@@ -237,11 +238,8 @@ class App {
 
   render() {
     // Redrawing during a drag would bring back the hidden item and detach the
-    // rows being measured: wait for the drop (see dragEnded).
-    if (document.body.classList.contains('is-dragging')) {
-      this.renderLater = true;
-      return;
-    }
+    // rows being measured: wait for the drop.
+    if (deferWhileDragging(() => this.render())) return;
     const s = this.state;
     renderSidebar(this, $('nav'), $('project-tree'));
     this.renderHeader();
@@ -979,7 +977,7 @@ class App {
    * right since the drag started (it picks the nesting depth); previous is
    * the last target. Returns null, an element to highlight
    * { el, place: 'before' | 'after' | 'into', ...data }, or a line in a gap
-   * { line: { left, top, width }, place: 'gap', depth, parentId, beforeId?, afterId?, ... }.
+   * { line: { y, left, width }, place: 'gap', depth, parentId, beforeId?, afterId?, ... }.
    */
   dropTarget(kind, id, under, x, y, pull = 0, previous = null) {
     const s = this.state;
@@ -995,7 +993,7 @@ class App {
         const place = y < r.top + Math.min(r.height / 2, 40) ? 'before' : 'after';
         const gap = parseFloat(getComputedStyle(block.parentElement).rowGap) || 0;
         const top = place === 'before' ? r.top - gap / 2 : r.bottom + gap / 2;
-        return { place, sectionId: block.dataset.sectionId, line: { left: r.left, top, width: r.width } };
+        return { place, sectionId: block.dataset.sectionId, line: { y: top, left: r.left, width: r.width } };
       }
       const project = under.closest('.project-row[data-drop="project"]');
       if (project && project.dataset.id !== s.projectId) return { el: project, place: 'into', projectId: project.dataset.id };
@@ -1049,10 +1047,6 @@ class App {
   /** Called when a drag ends, dropped or cancelled. */
   dragEnded() {
     this.dragInfo = null;
-    if (this.renderLater) {
-      this.renderLater = false;
-      this.render();
-    }
   }
 
   /** The gap line for a task: in any list of the view, at any depth allowed there. */
@@ -1075,7 +1069,7 @@ class App {
     const left = box.left + this.dragInfo.mark + depth * TASK_INDENT;
     return {
       place: 'gap', list, depth,
-      line: { left, top: gap.y, width: box.right - left },
+      line: { y: gap.y, left, width: box.right - left },
       projectId: list.dataset.projectId, sectionId: list.dataset.sectionId || null,
       ...resolveDrop(rows, gap.index, depth),
     };
@@ -1113,7 +1107,7 @@ class App {
     const box = list.getBoundingClientRect();
     const gap = listGaps(rows, box.top + box.height / 2)[before];
     const left = box.left + this.dragInfo.mark;
-    return { left, top: gap.y, width: box.right - left };
+    return { y: gap.y, left, width: box.right - left };
   }
 
   /** The gap line for a project in the sidebar tree. */
@@ -1128,7 +1122,7 @@ class App {
     const left = box.left + this.dragInfo.mark + depth * PROJECT_INDENT;
     return {
       place: 'gap', depth,
-      line: { left, top: gap.y, width: box.right - 10 - left },
+      line: { y: gap.y, left, width: box.right - 10 - left },
       ...resolveDrop(rows, gap.index, depth),
     };
   }

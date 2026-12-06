@@ -515,7 +515,7 @@ def workflows(browser):
     add = day.locator(".add-task").bounding_box()  # measured once the task left its day
     page.mouse.move(add["x"] + 60, add["y"] + add["height"] / 2, steps=10)
     expect(page.locator(".drop-line")).to_be_visible()
-    expect(day).not_to_have_class(re.compile(r"\bdrop-into\b"))
+    expect(day).not_to_have_class(re.compile(r"\bdrop-target\b"))
     look = day.evaluate("""d => [getComputedStyle(d).outlineStyle, getComputedStyle(d).backgroundColor,
         getComputedStyle(d.querySelector('.add-task')).backgroundColor,
         getComputedStyle(d.querySelector('.group-header')).backgroundColor]""")

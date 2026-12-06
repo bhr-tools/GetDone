@@ -601,22 +601,6 @@ select.input { cursor: pointer; }
    Drag and drop
    ========================================================================== */
 
-body > .drag-ghost { /* body > : wins over .project-row { position: relative } */
-  position: fixed;
-  z-index: 2000;
-  margin: 0;
-  border-radius: 10px;
-  pointer-events: none;
-  background: var(--rp-surface);
-  box-shadow: 0 0 0 1px var(--border), 0 12px 28px rgba(0, 0, 0, 0.18);
-  opacity: 0.94;
-  transform: rotate(-1deg);
-}
-.drag-ghost .task-meta, .drag-ghost .task-description, .drag-ghost .project-more { display: none; }
-
-.drag-hidden { display: none !important; }
-body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
-
 /* .drop-line (kit): where a dragged task, section or project lands, one line
    in the gap between two rows, starting with a dot at the column of a task's
    circle (or a project's icon) at the depth it will have. */
@@ -624,7 +608,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* Dropping onto a sidebar row (D28): the row takes the accent. A day of
    Upcoming is not tinted: as between sections, only the line shows where
    the task lands. */
-.nav-item.drop-into, .project-row.drop-into {
+.nav-item.drop-target, .project-row.drop-target {
   background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
   color: var(--accent);
 }

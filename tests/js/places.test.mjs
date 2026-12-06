@@ -1,4 +1,4 @@
-// Undo of moves and deletions (D25): places taken before a change put things
+// Undo of moves and deletions: places taken before a change put things
 // back where they were, through the same operations as the app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

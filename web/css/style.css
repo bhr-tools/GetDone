@@ -27,7 +27,7 @@ body {
 .icon-button:hover, .icon-button.is-open { background: var(--rp-overlay); color: var(--rp-text); }
 
 select.input { cursor: pointer; }
-.phone-title, .detail-close-back { display: none; }
+.phone-title { display: none; }
 .icon-button.is-open { background: var(--surface-hover); color: var(--text); }
 
 .field { display: flex; flex-direction: column; gap: 4px; }
@@ -206,7 +206,7 @@ select.input { cursor: pointer; }
   -webkit-user-select: none;
 }
 .group-header[data-drag] { cursor: grab; }
-.group-title { font-size: 0.95rem; font-weight: 600; }
+.group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; font-weight: 600; }
 .group-count { flex: 1; color: var(--rp-muted); font-size: 0.75rem; }
 .task-group.overdue .group-title { color: var(--rp-love); }
 .task-group.today .group-title { color: var(--accent); }
@@ -428,7 +428,7 @@ select.input { cursor: pointer; }
 .modal.picker .modal-body { gap: 0; padding: 0; }
 .picker-search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); color: var(--rp-muted); }
 .picker-input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--rp-text); font-size: 1rem; outline: none; }
-.picker-list { display: flex; flex-direction: column; gap: 1px; max-height: 55dvh; padding: 6px; overflow-y: auto; }
+.picker-list { display: flex; flex-direction: column; gap: 1px; max-height: 55dvh; padding: 6px; overflow-y: auto; scrollbar-gutter: stable; }
 .picker-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 6px; text-align: left; }
 .picker-item > .icon { color: var(--rp-muted); }
 .picker-item.active { background: var(--rp-overlay); box-shadow: inset 3px 0 0 var(--accent); }
@@ -470,7 +470,7 @@ select.input { cursor: pointer; }
 .detail-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .detail-body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 280px; min-height: 0; }
-.detail-main { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px; overflow-y: auto; }
+.detail-main { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px; overflow-y: auto; scrollbar-gutter: stable; }
 .detail-title-row { display: flex; align-items: flex-start; gap: 12px; }
 .task-check.large { width: 22px; height: 22px; margin-top: 4px; }
 .detail-title {
@@ -571,7 +571,7 @@ select.input { cursor: pointer; }
 .detail-subtasks { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .task-list.compact .task-row { margin: 0; }
 
-.detail-fields { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; overflow-y: auto; border-left: 1px solid var(--border); }
+.detail-fields { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; overflow-y: auto; scrollbar-gutter: stable; border-left: 1px solid var(--border); }
 .field-button {
   display: flex;
   align-items: center;
@@ -727,7 +727,7 @@ body.selecting .task-row.selected > .task-check { border-color: var(--rp-iris); 
   /* The sync state floats above the tab bar, only when it has something to say. */
   .statusbar:has(.status-sync:not([hidden])) { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 960; min-height: 0; padding: 4px 12px; border-radius: var(--r-full); background: var(--surface); box-shadow: var(--shadow); transform: translateX(-50%); }
 
-  /* Dialogs are full-screen pages (kit); these keep their own header. */
+  /* Dialogs are full-screen pages (kit); these have no title header. */
   .modal.picker, .modal.quick-add, .modal.detail-modal {
     width: 100%;
     height: 100%;
@@ -738,11 +738,8 @@ body.selecting .task-row.selected > .task-check { border-color: var(--rp-iris); 
     background: var(--bg);
   }
 
-  /* Task details: "‹ Back" at the left instead of the cross. */
+  /* Task details: the exit is the kit's Close at the bottom. */
   .detail-header { position: relative; padding-top: max(8px, env(safe-area-inset-top)); }
-  .detail-close { order: -1; width: auto; padding: 0 6px 0 0; color: var(--accent); font-size: var(--fs-lg); }
-  .detail-close > .icon-close { display: none; }
-  .detail-close-back { display: inline-flex; align-items: center; gap: 2px; }
   .detail-body { display: block; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
   .detail-main { padding: 16px; overflow: visible; }
   .detail-fields { padding: 16px; overflow: visible; border-top: 1px solid var(--border); border-left: none; }

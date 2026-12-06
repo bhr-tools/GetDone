@@ -70,10 +70,6 @@ export class TaskDetail {
     this.back = h('button', { type: 'button', class: 'detail-back', onclick: () => this.goBack() },
       h('span', { class: 'detail-back-arrow' }, '‹'), h('span', { class: 'detail-back-label' }));
     this.place = h('span', { class: 'detail-place' });
-    // A cross on a desktop; on a phone, "‹ Back" at the left of the page.
-    const closeButton = h('button', { type: 'button', class: 'icon-button detail-close', title: 'Close (Esc)', attrs: { 'aria-label': 'Close' }, onclick: () => this.close() },
-      icon('close'), h('span', { class: 'detail-close-back' }, icon('chevronLeft'), 'Back'));
-
     this.check = h('button', { type: 'button', class: 'task-check large', title: 'Complete', onclick: () => this.complete() }, icon('check'));
     this.title = h('textarea', { class: 'detail-title', rows: 1, maxLength: 500, placeholder: 'Task name', attrs: { 'aria-label': 'Task name' } });
     this.chips = h('div', { class: 'token-chips', hidden: true });
@@ -116,7 +112,7 @@ export class TaskDetail {
     this.description.addEventListener('blur', () => { if (this.confirming !== this.description) this.commitDescription(); });
 
     const body = h('div', { class: 'detail' },
-      h('header', { class: 'detail-header' }, this.back, this.place, h('div', { class: 'spacer' }), closeButton),
+      h('header', { class: 'detail-header' }, this.back, this.place),
       h('div', { class: 'detail-body' },
         h('div', { class: 'detail-main' },
           h('div', { class: 'detail-title-row' }, this.check, this.title),

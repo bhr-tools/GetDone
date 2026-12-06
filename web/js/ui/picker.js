@@ -64,6 +64,7 @@ export function openPicker({ placeholder, items, emptyText = 'No match' }) {
 
   const modal = openModal({
     className: 'picker',
+    back: 'Cancel',
     body: [h('div', { class: 'picker-search' }, icon('search'), input), list],
   });
   refresh();

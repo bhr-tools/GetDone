@@ -21,6 +21,8 @@ const cases = [
   ['Year end review 15 décembre', { title: 'Year end review', dueDate: '2026-12-15' }],
   ['Annual tax report 5 oct', { title: 'Annual tax report', dueDate: '2027-10-05' }],
   ['Team sync fri', { title: 'Team sync', dueDate: '2026-10-09' }],
+  ['Standup on mon', { title: 'Standup', dueDate: '2026-10-12' }],
+  ['Appeler mon frère', { title: 'Appeler mon frère' }],
   ['Hiking trip this weekend', { title: 'Hiking trip', dueDate: '2026-10-10' }],
   ['Contract renewal 15 janvier', { title: 'Contract renewal', dueDate: '2027-01-15' }],
   ['Deploy 2026-10-05', { title: 'Deploy', dueDate: '2026-10-05' }],

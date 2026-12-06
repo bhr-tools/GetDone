@@ -111,7 +111,7 @@ function taskMeta(task, today, { showProject = false } = {}) {
 function inboxView(ctx) {
   const tasks = ctx.app.state.tasks;
   return h('section', { class: 'task-group' },
-    taskList(ctx, 'root', tasks, { projectId: 'inbox' }, { emptyText: 'Your inbox is empty.' }));
+    taskList(ctx, 'root', tasks, { projectId: 'inbox' }, { emptyText: 'Tasks you capture appear here until you sort them. Add one below.' }));
 }
 
 function projectView(ctx) {
@@ -120,7 +120,7 @@ function projectView(ctx) {
   const projectId = s.projectId;
   const blocks = [h('section', { class: 'task-group' },
     taskList(ctx, 'root', s.tasks.filter((t) => !t.section_id), { projectId },
-      { emptyText: s.sections.length ? '' : 'No tasks yet.' }))];
+      { emptyText: s.sections.length ? '' : 'The tasks of this project appear here. Add one below.' }))];
 
   for (const sec of s.sections) {
     const tasks = s.tasks.filter((t) => t.section_id === sec.id);
@@ -137,7 +137,8 @@ function projectView(ctx) {
         h('h2', { class: 'group-title' }, sec.name),
         h('span', { class: 'group-count' }, countTasks(tasks) || ''),
         menuButton),
-      taskList(ctx, `section:${sec.id}`, tasks, { projectId, sectionId: sec.id })));
+      taskList(ctx, `section:${sec.id}`, tasks, { projectId, sectionId: sec.id },
+        { emptyText: 'The tasks of this section appear here. Add one below.' })));
   }
   return h('div', { class: 'task-groups' }, blocks);
 }

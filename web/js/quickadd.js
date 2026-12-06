@@ -54,10 +54,11 @@ const RELATIVE_DAYS = [
   [/\b(?:hier|yesterday)\b/i, -1],
 ];
 
-// "mon" is left out on purpose: in French it means "my".
+// A bare "mon" is left out on purpose: in French it means "my". "on mon" and
+// "next mon" are read.
 const WEEKDAY_WORDS = [
   [/\b(?:ce week-end|ce weekend|this weekend|weekend)\b/i, 6],
-  [/\b(?:lundi|monday)\b/i, 1],
+  [/\b(?:lundi|monday|(?:on|next)\s+mon)\b/i, 1],
   [/\b(?:mardi|tuesday|tue)\b/i, 2],
   [/\b(?:mercredi|wednesday|wed)\b/i, 3],
   [/\b(?:jeudi|thursday|thu)\b/i, 4],

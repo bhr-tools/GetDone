@@ -292,7 +292,7 @@ def phone(browser):
     page.wait_for_timeout(300)
     shot(page, "m07-repeat-sheet")
     page.locator(".sheet-backdrop").tap(position={"x": 200, "y": 100})
-    page.locator(".detail-close").tap()
+    page.locator(".detail-modal .modal-back").tap()
     page.wait_for_timeout(300)
     # Select mode from the ⋯ menu: a tap selects instead of opening.
     page.locator("#more-button").tap()
@@ -486,7 +486,7 @@ def workflows(browser):
     page.keyboard.press("g")
     page.keyboard.press("g")
     page.keyboard.press(" ")
-    page.keyboard.press(" ")
+    page.keyboard.press("x")  # x selects like Space (D3)
     expect(page.locator("#status-mode")).to_have_text("-- VISUAL (2) --")
     page.keyboard.press("m")
     page.locator(".picker-input").fill("wor")
@@ -527,7 +527,7 @@ def workflows(browser):
     page.mouse.up()
     page.wait_for_timeout(500)
     expect(page.locator(f'section[data-date="{iso}"] .task-row', has_text="Buy bread")).to_have_count(1)
-    # Every change can be undone (D25): u puts the task back on its day.
+    # Every change can be undone: u puts the task back on its day.
     expect(page.locator(".toast")).to_contain_text("Due ")
     page.keyboard.press("u")
     expect(page.locator(f'section[data-date="{home}"] .task-row', has_text="Buy bread")).to_have_count(1)
@@ -611,7 +611,7 @@ def workflows(browser):
     pull(page, page.locator(".project-row", has_text="Clients"), 30, w["y"] + w["height"] + 1)
     expect(page.locator(".project-children .project-row", has_text="Clients")).to_have_count(1)
 
-    # Deleting a project asks nothing and can be undone (D1, D25): it comes
+    # Deleting a project asks nothing and can be undone (D1): it comes
     # back with its subproject, sections and tasks.
     work.hover()
     work.locator(".project-more").click()

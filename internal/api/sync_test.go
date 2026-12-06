@@ -183,7 +183,7 @@ func TestSyncTooManyOps(t *testing.T) {
 	c.do("POST", "/api/sync", map[string]any{"ops": ops}, 400, nil)
 }
 
-// The undo of a project deletion (D25) recreates it with the same ids
+// The undo of a project deletion recreates it with the same ids
 // through ordinary changes, then restores its tasks: the server accepts it.
 func TestSyncRecreateDeletedProject(t *testing.T) {
 	c, _ := newClient(t, true)

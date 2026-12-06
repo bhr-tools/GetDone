@@ -9,7 +9,7 @@ A fast, self-hosted personal task manager built around the principles of **slow 
 - **Deterministic Quick Add:** Instant offline parsing of dates, times, priorities, recurrences and locations, in English and French.
 - **Works offline:** Changes are kept on the device and sent when the connection returns.
 - **Rosé Pine palette:** Moon (dark) and Dawn (light) themes, following the system setting.
-- **Group edits:** Select tasks with `Space`, Ctrl+click or Shift+click (on a phone: ⋯ → Select tasks), then set their date, location, priority or project at once from the bar at the bottom, with undo.
+- **Group edits:** Select tasks with `Space` or `x`, Ctrl+click or Shift+click (on a phone: ⋯ → Select tasks), then set their date, location, priority or project at once from the bar at the bottom, with undo.
 - **Attachments:** Attach a ticket, a photo or any file (25 MB max) to a task; images show as small thumbnails in its details.
 - **Locations:** Add an address or place name to get a one-click Google Maps link.
 - **One binary:** A single Go binary with embedded SQLite and web app, packaged with Nix Flakes (multi-instance NixOS module).
@@ -29,7 +29,7 @@ Press `?` in the app to show the cheatsheet.
 | `d` | Complete (with an Undo button) |
 | `u` | Undo the last change (a date, a move, an edit, a completion, a deletion…) |
 | `&` `é` `"` (the keys of 1 2 3, no Shift) | Set priority P1 / P2 / P3 |
-| `Space` | Select / unselect (then act on the whole selection) |
+| `Space` or `x` | Select / unselect (then act on the whole selection) |
 | `t` | Set the due date |
 | `w` | Set the location |
 | `m` | Move to a project |

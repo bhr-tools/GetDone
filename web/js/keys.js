@@ -39,7 +39,7 @@ function taskTable(app) {
     { keys: ['d'], label: 'Complete', group: 'Tasks', run: () => app.completeTasks(app.targetIds()) },
     { keys: ['u'], label: 'Undo the last change', group: 'Tasks', run: () => app.undo() },
     { digit: true, helpKeys: ['1', '2', '3'], label: 'Priority', group: 'Tasks', run: (n) => n >= 1 && n <= 3 && app.setPriority(app.targetIds(), n) },
-    { keys: [' '], label: 'Select / unselect (or Ctrl+click, Shift+click)', group: 'Tasks', run: () => app.toggleSelection() },
+    { keys: [' ', 'x'], label: 'Select / unselect (or Ctrl+click, Shift+click)', group: 'Tasks', run: () => app.toggleSelection() },
     { keys: ['t'], label: 'Due date', group: 'Tasks', run: () => app.pickDateForTasks(app.targetIds()) },
     { keys: ['w'], label: 'Location', group: 'Tasks', run: () => app.pickLocationForTasks(app.targetIds()) },
     { keys: ['m'], label: 'Move to project', group: 'Tasks', run: () => app.pickProjectForTasks(app.targetIds()) },

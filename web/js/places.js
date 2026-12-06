@@ -1,5 +1,5 @@
 // Where tasks, sections and projects are, to put them back: the undo of a
-// move or of a deletion (D25). A place keeps the ids of the items that were
+// move or of a deletion. A place keeps the ids of the items that were
 // before it, nearest first, so that it can be put back after the nearest one
 // still there, whatever was moved or undone in between.
 

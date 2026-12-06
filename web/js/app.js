@@ -80,7 +80,7 @@ class App {
     this.order = [];          // tasks in display order
     this.lists = new Map();   // list key -> element, for the inline composer
     this.cursorIndex = 0;
-    this.undos = createUndo({ toast });  // u: every change (D25), see record()
+    this.undos = createUndo({ toast });  // u: every change, see record()
     this.lockScreen = createLock({
       appName: 'Get Done',
       beforeLock: () => this.confirmLock(),
@@ -571,7 +571,7 @@ class App {
   }
 
   /**
-   * Offers to undo a change (D25): a toast with Undo (unless quiet) and u.
+   * Offers to undo a change: a toast with Undo (unless quiet) and u.
    * undo() makes the change back; the views are reloaded after it. Pushed
    * right after the local change, before the server answers.
    */
@@ -850,7 +850,7 @@ class App {
     return request;
   }
 
-  /** A task just added can be taken back with u (D25). */
+  /** A task just added can be taken back with u. */
   recordAdded(task, { quiet = true, label = 'Task added' } = {}) {
     this.record(label, () => api.tasks.remove(task.id), { quiet, undone: `Removed "${task.title}"` });
   }
@@ -954,7 +954,8 @@ class App {
       cancel: () => modal.close(),
     });
     // A click outside asks too, like Escape, before dropping what was typed.
-    modal = openModal({ className: 'quick-add', body: composer, onEscape: () => composer.requestCancel() });
+    // The composer has its own Cancel and Add: no generated footer.
+    modal = openModal({ className: 'quick-add', body: composer, footer: [], onEscape: () => composer.requestCancel() });
   }
 
   // -------------------------------------------------------------------------
@@ -1260,7 +1261,9 @@ class App {
   async setSort(sort) {
     const s = this.state;
     const projectId = s.view === 'inbox' ? 'inbox' : s.projectId;
+    const before = this.currentSort();
     if (await this.run(() => api.projects.setSort(projectId, sort)) === undefined) return;
+    if (before !== sort) this.record('Sort changed', () => api.projects.setSort(projectId, before));
     if (s.view === 'inbox') s.inboxSort = sort;
     else {
       const p = this.findProject(projectId);

@@ -3,7 +3,7 @@ module github.com/bhr-tools/getdone
 go 1.26.0
 
 require (
-	github.com/bhr-tools/kit v0.1.27
+	github.com/bhr-tools/kit v0.1.28
 	github.com/google/uuid v1.6.0
 )
 

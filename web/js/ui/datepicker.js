@@ -4,9 +4,9 @@
 // dateField.
 
 import { h } from '../dom.js';
-import { joinDue, splitDue, todayISO } from '../dates.js';
+import { formatDue, joinDue, splitDue, todayISO } from '../dates.js';
 import { parseQuickAdd } from '../quickadd.js';
-import { monthCalendar, timeField, clockText, parseTime } from '/kit/js/datefield.js';
+import { monthCalendar, timeField, clockText, parseTime, parseDay } from '/kit/js/datefield.js';
 
 /** Options of openPopover for a date picker. */
 export const DATE_POPOVER = { title: 'Due date', className: 'date-popover' };
@@ -21,6 +21,13 @@ export function datePicker(value, onPick) {
   const { date: current, time: initial } = splitDue(value);
   let time = initial;
   const pickDay = (iso) => onPick(joinDue(iso, time));
+  // The kit's reader takes "mon"; Quick Add leaves it alone (French "my").
+  const readText = (text) => {
+    const parsed = parseQuickAdd(text, { today });
+    if (parsed.dueDate) return { due: parsed.dueDate, label: parsed.tokens.find((t) => t.type === 'date')?.label };
+    const day = parseDay(text, today);
+    return day ? { due: joinDue(day, time), label: formatDue(day, today).text } : null;
+  };
   const apply = () => onPick(joinDue(current || today, time));
 
   const input = h('input', {
@@ -29,7 +36,7 @@ export function datePicker(value, onPick) {
   });
   const hint = h('div', { class: 'datepicker-hint' });
   input.addEventListener('input', () => {
-    const parsed = parseQuickAdd(input.value, { today }).tokens.find((t) => t.type === 'date');
+    const parsed = readText(input.value);
     hint.textContent = input.value.trim() ? (parsed ? parsed.label : 'Not recognized') : '';
   });
   input.addEventListener('keydown', (e) => {
@@ -37,8 +44,8 @@ export function datePicker(value, onPick) {
     e.preventDefault();
     const text = input.value.trim();
     if (/^(no date|none|clear|aucune)$/i.test(text)) return onPick(null);
-    const parsed = parseQuickAdd(text, { today });
-    if (parsed.dueDate) onPick(parsed.dueDate);
+    const parsed = readText(text);
+    if (parsed) onPick(parsed.due);
   });
 
   // "Set" shows once the time differs from the task's.

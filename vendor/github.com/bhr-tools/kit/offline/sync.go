@@ -36,7 +36,16 @@ CREATE TABLE IF NOT EXISTS sync_ops (
 	error TEXT NOT NULL DEFAULT '',
 	applied_at DATETIME NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_sync_ops_applied ON sync_ops(applied_at);`
+CREATE INDEX IF NOT EXISTS idx_sync_ops_applied ON sync_ops(applied_at);
+CREATE TABLE IF NOT EXISTS sync_failures (
+	id TEXT PRIMARY KEY,
+	tries INTEGER NOT NULL
+);`
+
+// maxTries is how many times a change failing with an internal error is
+// tried before it is refused: one broken change must not block the ones
+// queued after it forever.
+const maxTries = 3
 
 // Op is one change made by a client.
 type Op struct {
@@ -75,7 +84,8 @@ type Sync struct {
 // New creates the sync_ops table if needed (the schema GetDone and Meals
 // already have). snapshot returns all the data, read consistently; apply
 // runs one change and returns httpx.ErrNotFound, a ValidationError, or an
-// internal error (which fails the batch: the client sends it again).
+// internal error (which fails the batch: the client sends it again; after
+// maxTries the change is refused as invalid so the queue moves on).
 func New(db *sql.DB, snapshot func() (any, error), apply func(Op) error) (*Sync, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("sync table: %w", err)
@@ -174,7 +184,19 @@ func (s *Sync) applyOnce(op Op) (result, error) {
 	case errors.As(err, &invalid):
 		res.Status, res.Error = "invalid", invalid.Msg
 	default:
-		return res, err
+		var tries int
+		if qerr := s.db.QueryRow(`INSERT INTO sync_failures (id, tries) VALUES (?, 1)
+			ON CONFLICT(id) DO UPDATE SET tries = tries + 1 RETURNING tries`, op.ID).Scan(&tries); qerr != nil {
+			log.Printf("sync failure count: %v", qerr)
+		}
+		if tries < maxTries {
+			return res, err
+		}
+		log.Printf("sync: refusing %s %s after %d tries: %v", op.Type, op.ID, tries, err)
+		res.Status, res.Error = "invalid", "This change could not be saved (server error)"
+	}
+	if _, derr := s.db.Exec(`DELETE FROM sync_failures WHERE id = ?`, op.ID); derr != nil {
+		log.Printf("sync failure clear: %v", derr)
 	}
 	_, err = s.db.Exec(`INSERT OR IGNORE INTO sync_ops (id, status, error, applied_at) VALUES (?, ?, ?, ?)`,
 		op.ID, res.Status, res.Error, time.Now().UTC())

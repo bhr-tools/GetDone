@@ -152,10 +152,12 @@ export const api = {
       await engine.sync();
     },
     async remove(attId) {
+      await sendQueued('Removing a file');
       await del(`/api/attachments/${id(attId)}`);
       await engine.sync();
     },
     async restore(attId) {
+      await sendQueued('Restoring a file');
       await post(`/api/attachments/${id(attId)}/restore`);
       await engine.sync();
     },

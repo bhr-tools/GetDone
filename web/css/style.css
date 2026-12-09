@@ -108,6 +108,8 @@ select.input { cursor: pointer; }
 .nav-item.cursor, .project-row.cursor { box-shadow: inset 3px 0 0 var(--accent); background: var(--rp-overlay); color: var(--rp-text); }
 .nav-label, .project-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-count { color: var(--rp-muted); font-size: 0.75rem; }
+.nav-count.overdue { color: var(--rp-love); font-weight: 700; }
+.nav-count.today { color: var(--rp-gold); font-weight: 700; }
 
 .sidebar-section {
   display: flex;

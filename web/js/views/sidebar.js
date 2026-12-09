@@ -5,16 +5,21 @@ import { openMenu } from '/kit/js/overlay.js';
 
 export function renderSidebar(app, nav, tree) {
   const s = app.state;
-  const navItem = (view, label, iconName, count) => h('button', {
+  const navItem = (view, label, iconName, count, status) => h('button', {
     type: 'button',
     class: ['nav-item', s.view === view && 'active'],
     dataset: { nav: view, ...(view === 'inbox' ? { drop: 'inbox' } : {}) },
     onclick: () => app.switchView(view),
-  }, icon(iconName), h('span', { class: 'nav-label' }, label), h('span', { class: 'nav-count' }, count || ''));
+  }, icon(iconName), h('span', { class: 'nav-label' }, label),
+  h('span', { class: ['nav-count', count && status], title: count && status ? statusTitle(status) : undefined }, count || ''));
 
+  // The counts take the colour of the projects' dot: red when a task is
+  // overdue, gold when one is due today. Upcoming takes the worst of all.
+  const statuses = Object.values(s.counts.projects || {});
+  const upcoming = statuses.includes('overdue') ? 'overdue' : statuses.includes('today') ? 'today' : null;
   nav.replaceChildren(
-    navItem('inbox', 'Inbox', 'inbox', s.counts.inbox),
-    navItem('upcoming', 'Upcoming', 'calendar', s.counts.upcoming));
+    navItem('inbox', 'Inbox', 'inbox', s.counts.inbox, s.counts.projects?.inbox),
+    navItem('upcoming', 'Upcoming', 'calendar', s.counts.upcoming, upcoming));
 
   tree.replaceChildren(...s.projects.map((p) => projectNode(app, p)));
   if (!s.projects.length) {
@@ -44,7 +49,7 @@ function projectNode(app, project) {
     },
   },
   status
-    ? h('span', { class: ['status-dot', status], title: status === 'overdue' ? 'Has overdue tasks' : 'Has tasks due today' })
+    ? h('span', { class: ['status-dot', status], title: statusTitle(status) })
     : icon('hash', 'project-icon'),
   h('span', { class: 'project-name' }, project.name),
   more);
@@ -53,6 +58,8 @@ function projectNode(app, project) {
     row,
     project.children?.length ? h('div', { class: 'project-children' }, project.children.map((c) => projectNode(app, c))) : null);
 }
+
+const statusTitle = (status) => (status === 'overdue' ? 'Has overdue tasks' : 'Has tasks due today');
 
 /** Rows of the sidebar in visual order, for keyboard navigation. */
 export function sidebarRows() {
